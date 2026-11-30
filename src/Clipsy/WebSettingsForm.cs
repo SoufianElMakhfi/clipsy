@@ -44,7 +44,7 @@ internal sealed class WebSettingsForm : Form
 
         Text = "Clipsy";
         Icon = Brand.AppIcon;
-        BackColor = Color.FromArgb(12, 7, 22);
+        BackColor = Color.FromArgb(18, 18, 18);
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96f, 96f);
         ClientSize = new Size(1000, 680);

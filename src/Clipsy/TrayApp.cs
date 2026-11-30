@@ -33,7 +33,7 @@ internal sealed class TrayApp : ApplicationContext
 
         var menu = new ContextMenuStrip
         {
-            Renderer = new DarkMenuRenderer(), BackColor = Color.FromArgb(24, 16, 38), ForeColor = Color.FromArgb(242, 238, 250),
+            Renderer = new DarkMenuRenderer(), BackColor = Color.FromArgb(30, 30, 30), ForeColor = Color.FromArgb(242, 242, 242),
             Font = new Font("Segoe UI", 9.5f), ShowImageMargin = false, Padding = new Padding(4),
         };
         clipItem.Click += (_, _) => SaveClip();
@@ -122,9 +122,11 @@ internal sealed class TrayApp : ApplicationContext
         clipItem.Text = $"Clip speichern ({settings.ClipHotkey})";
     }
 
-    void Notify(string title, string subtitle, Color accent)
+    void Notify(string title, string subtitle, Color accent, string? clipPath = null)
     {
-        if (settings.ShowToast) toast.ShowMessage(title, subtitle, accent, settings.ToastCorner);
+        // Im Spiel nicht anklickbar, damit die Meldung dort keine Klicks abfängt
+        bool inGame = recorder?.Target is { IsWindow: true };
+        if (settings.ShowToast) toast.ShowMessage(title, subtitle, accent, settings.ToastCorner, clipPath, clickable: !inGame);
     }
 
     async void SaveClip()
@@ -160,8 +162,8 @@ internal sealed class TrayApp : ApplicationContext
             {
                 if (settings.ClipSound) SystemSounds.Asterisk.Play();
                 var mb = new FileInfo(path).Length / 1048576.0;
-                Notify("Clip gespeichert", $"{AppSettings.LengthLabel(settings.ClipSeconds)} · {mb:0.0} MB · {Path.GetFileName(path)}", Brand.Green);
-                overlay.Flash(Brand.Cyan);
+                Notify("Clip gespeichert", $"{AppSettings.LengthLabel(settings.ClipSeconds)} · {mb:0.0} MB · {Path.GetFileName(path)}", Brand.Green, path);
+                overlay.Flash(Brand.Accent);
                 // Schon als AV1 aufgenommen (RTX 40/50 usw.) → Nachkomprimieren bringt nichts
                 if (settings.PostCompress && !FfmpegArgs.IsAv1(recorder.Encoder ?? "")) compressor?.Enqueue(path);
                 _ = HintMissingCodecAsync();

@@ -5,13 +5,11 @@ namespace Clipsy;
 /// <summary>Farben, Logo und daraus abgeleitete Status-Icons.</summary>
 internal static class Brand
 {
-    public static readonly Color Navy = Color.FromArgb(25, 1, 52);       // Logo-Hintergrund
-    public static readonly Color Cyan = Color.FromArgb(5, 250, 245);     // Logo-Fisch
-    public static readonly Color Pink = Color.FromArgb(249, 67, 108);    // Aufnahme-Punkt
+    public static readonly Color Dark = Color.FromArgb(24, 24, 24);      // Hintergründe (neutrales Grau)
+    public static readonly Color Accent = Color.FromArgb(255, 122, 26);  // Akzent: Orange
     public static readonly Color Green = Color.FromArgb(46, 213, 115);
     public static readonly Color Red = Color.FromArgb(255, 71, 87);
-    public static readonly Color Orange = Color.FromArgb(255, 168, 1);
-    public static readonly Color Card = Color.FromArgb(22, 14, 38);
+    public static readonly Color Orange = Color.FromArgb(245, 184, 46);  // Status „startet / Hinweis“ (Bernstein)
 
     static Bitmap? logo;
     static Icon? appIcon;
@@ -27,7 +25,7 @@ internal static class Brand
         var b = new Bitmap(64, 64); // Notfall: einfacher Kreis
         using var g = Graphics.FromImage(b);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var br = new SolidBrush(Cyan);
+        using var br = new SolidBrush(Accent);
         g.FillEllipse(br, 4, 4, 56, 56);
         return b;
     }
@@ -51,7 +49,7 @@ internal static class Brand
 
         float d = size * badge, x = size - d, y = size - d;
         float outline = Math.Max(1.5f, size / 14f);
-        using var dark = new SolidBrush(Color.FromArgb(255, 12, 4, 22));
+        using var dark = new SolidBrush(Color.FromArgb(255, 18, 18, 18));
         g.FillEllipse(dark, x - outline, y - outline, d + outline, d + outline);
         using var fill = new SolidBrush(status);
         g.FillEllipse(fill, x, y, d - outline, d - outline);

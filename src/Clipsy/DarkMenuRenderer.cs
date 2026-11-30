@@ -5,8 +5,8 @@ namespace Clipsy;
 /// <summary>Dunkles, abgerundetes Tray-Menü im Clipsy-Look.</summary>
 internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
 {
-    static readonly Color Bg = Color.FromArgb(24, 16, 38);
-    static readonly Color Hover = Color.FromArgb(40, 5, 250, 245);
+    static readonly Color Bg = Color.FromArgb(30, 30, 30);
+    static readonly Color Hover = Color.FromArgb(48, 255, 122, 26);
     static readonly Color Line = Color.FromArgb(50, 255, 255, 255);
 
     public DarkMenuRenderer() : base(new Colors()) => RoundedEdges = true;
@@ -23,7 +23,7 @@ internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
 
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
-        e.TextColor = e.Item.Enabled ? Color.FromArgb(242, 238, 250) : Color.FromArgb(110, 100, 130);
+        e.TextColor = e.Item.Enabled ? Color.FromArgb(242, 242, 242) : Color.FromArgb(110, 110, 110);
         base.OnRenderItemText(e);
     }
 

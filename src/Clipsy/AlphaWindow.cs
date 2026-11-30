@@ -19,6 +19,15 @@ internal abstract class AlphaWindow : Form
 
     protected override bool ShowWithoutActivation => true;
 
+    /// <summary>Klick-durchlässig an/aus (zur Laufzeit). Standard: an.</summary>
+    protected void SetClickThrough(bool on)
+    {
+        if (!IsHandleCreated) return;
+        long ex = GetWindowLongPtr(Handle, -20).ToInt64();
+        ex = on ? ex | 0x20 : ex & ~0x20L;
+        SetWindowLongPtr(Handle, -20, new IntPtr(ex));
+    }
+
     protected override CreateParams CreateParams
     {
         get
@@ -74,6 +83,8 @@ internal abstract class AlphaWindow : Form
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
     struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
 
+    [DllImport("user32.dll")] static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
+    [DllImport("user32.dll")] static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
     [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hWnd);
     [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hWnd, IntPtr hdc);
     [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr hdc);

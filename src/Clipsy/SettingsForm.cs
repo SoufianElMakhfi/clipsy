@@ -69,7 +69,7 @@ internal sealed class SettingsForm : Form
         // ---------- Kopfbereich ----------
         var header = new TableLayoutPanel
         {
-            ColumnCount = 4, AutoSize = true, Dock = DockStyle.Fill, BackColor = Brand.Navy,
+            ColumnCount = 4, AutoSize = true, Dock = DockStyle.Fill, BackColor = Brand.Dark,
             Padding = new Padding(16, 12, 16, 12), Margin = new Padding(0),
         };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -77,8 +77,8 @@ internal sealed class SettingsForm : Form
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var logo = new PictureBox { Image = Brand.Logo, SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(48, 48), Margin = new Padding(0, 0, 12, 0) };
-        var titles = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0), BackColor = Brand.Navy };
-        titles.Controls.Add(new Label { Text = "Clipsy", AutoSize = true, ForeColor = Brand.Cyan, Font = new Font("Segoe UI", 16f, FontStyle.Bold), Margin = new Padding(0) });
+        var titles = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0), BackColor = Brand.Dark };
+        titles.Controls.Add(new Label { Text = "Clipsy", AutoSize = true, ForeColor = Brand.Accent, Font = new Font("Segoe UI", 16f, FontStyle.Bold), Margin = new Padding(0) });
         titles.Controls.Add(statusLabel);
         var openButton = HeaderButton("📂  Clip-Ordner");
         openButton.Click += (_, _) => openFolder();
@@ -294,8 +294,8 @@ internal sealed class SettingsForm : Form
     static Button HeaderButton(string text) => new()
     {
         Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Color.White,
-        BackColor = Color.FromArgb(60, 30, 95), Padding = new Padding(8, 3, 8, 3), Margin = new Padding(8, 8, 0, 8),
-        FlatAppearance = { BorderColor = Color.FromArgb(110, 70, 160) },
+        BackColor = Color.FromArgb(48, 48, 48), Padding = new Padding(8, 3, 8, 3), Margin = new Padding(8, 8, 0, 8),
+        FlatAppearance = { BorderColor = Color.FromArgb(90, 90, 90) },
     };
 
     static FlowLayoutPanel Row(params Control[] controls)
