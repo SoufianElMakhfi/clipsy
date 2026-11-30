@@ -1,17 +1,24 @@
-<img src="src/Clipsy/Assets/clipsy.png" width="48" align="right" alt="Clipsy-Logo">
+<p align="center">
+  <img src="src/Clipsy/Assets/clipsy.png" width="112" alt="Clipsy-Logo">
+</p>
 
-# Clipsy
+<h1 align="center">Clipsy</h1>
 
-Leichtgewichtiger Game-Clipper für Windows 10/11. Läuft unsichtbar im Hintergrund und speichert
-auf Tastendruck die letzten Sekunden als MP4.
+<p align="center">
+  Leichtgewichtiger Game-Clipper für Windows 10/11.<br>
+  Läuft unsichtbar im Hintergrund und speichert auf Tastendruck die letzten Sekunden als MP4.
+</p>
 
 ## Funktionen
 
 - **F10** speichert einen Clip (Standard: letzte 30 Sekunden, 1080p60)
 - **Ohne Overlays:** nimmt direkt das Spielfenster auf (Windows Graphics Capture), nicht den Bildschirm –
   Fenster darüber (Discord-Overlay, Benachrichtigungen, Clipsys Status-Punkt …) landen nicht im Clip
-- **Status-Logo:** Clipsy-Logo mit Punkt – grün = Clippen an, rot = pausiert, orange = startet. Nie in Aufnahmen sichtbar
-- **Clip-Meldung:** gleitet nach dem Speichern von rechts herein (oben rechts oder unten rechts über der Taskleiste)
+- **Status-Logo:** Clipsy-Logo mit Punkt – grün = Clippen an, rot = pausiert, gelb = startet. Nie in Aufnahmen sichtbar
+- **Clip-Meldung:** gleitet nach dem Speichern von rechts herein (oben rechts oder unten rechts über der Taskleiste).
+  Ein Klick öffnet den Clip-Ordner mit dem neuen Clip markiert (im Spiel bleibt sie klick-durchlässig)
+- **Mehrere Monitore:** ohne Spiel wird der Hauptmonitor aufgenommen (im ⚙ änderbar), Spiele werden auf jedem
+  Monitor erkannt. Meldung und Status-Punkt erscheinen auf dem Monitor, der gerade aufgenommen wird
 - **Abspiel-Hinweis:** fehlt Windows die AV1- bzw. HEVC-Erweiterung für die Medienwiedergabe, weist Clipsy darauf hin
   und öffnet auf Klick den Microsoft Store
 - **Zahnrad öffnen:** Doppelklick aufs Tray-Icon – oder `Clipsy.exe` einfach nochmal starten
@@ -52,6 +59,8 @@ Clips landen standardmäßig in `Videos\Clipsy`.
 - Spiele im **exklusiven Vollbild** zeigen den Status-Punkt evtl. nicht an (das Clippen funktioniert trotzdem).
   Empfehlung: „Randloses Fenster“ / „Borderless“ im Spiel nutzen.
 - Wird ein Spiel nicht als Vollbild erkannt (z. B. kleines Fenster), nimmt Clipsy den Bildschirm auf.
+- Ein Vollbild-Fenster zählt erst nach 3 Sekunden als Spiel – kurze Vollbild-Momente (Snipping Tool, Alt+Tab)
+  unterbrechen die Aufnahme so nicht.
 
 ## Technik
 
