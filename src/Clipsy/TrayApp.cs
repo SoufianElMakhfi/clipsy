@@ -102,6 +102,7 @@ internal sealed class TrayApp : ApplicationContext
 
     void UpdateTick(bool gameRunning)
     {
+        ShowPendingAnnounce();
         updater.Tick(settings.AutoUpdate);
 
         if (updater.ManualOnly is { } v && !updateHintShown)
@@ -144,7 +145,17 @@ internal sealed class TrayApp : ApplicationContext
         bool updated = settings.LastVersion.Length > 0;
         settings.LastVersion = now;
         try { settings.Save(); } catch (Exception ex) { Log.Write($"Speichern fehlgeschlagen: {ex.Message}"); }
-        if (updated) Notify($"Clipsy aktualisiert auf {now}", "Läuft weiter wie gewohnt", Brand.Accent, ToastIcon.Check);
+        // Updates laufen nur, wenn niemand am PC ist → Meldung erst zeigen, wenn wieder jemand Maus/Tastatur benutzt
+        if (updated) pendingAnnounce = now;
+    }
+
+    string? pendingAnnounce;
+
+    void ShowPendingAnnounce()
+    {
+        if (pendingAnnounce is null || Updater.IdleTime() > TimeSpan.FromSeconds(2)) return;
+        Notify($"Clipsy aktualisiert auf {pendingAnnounce}", "Läuft weiter wie gewohnt", Brand.Accent, ToastIcon.Check);
+        pendingAnnounce = null;
     }
 
     void RegisterHotkeys()
