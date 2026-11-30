@@ -11,7 +11,7 @@
 
 ## Funktionen
 
-- **F10** speichert einen Clip (Standard: letzte 30 Sekunden, 1080p60)
+- **F10** speichert einen Clip (Standard: letzte 1,5 Minuten, 1080p60)
 - **Ohne Overlays:** nimmt direkt das Spielfenster auf (Windows Graphics Capture), nicht den Bildschirm –
   Fenster darüber (Discord-Overlay, Benachrichtigungen, Clipsys Status-Punkt …) landen nicht im Clip
 - **Status-Logo:** Clipsy-Logo mit Punkt – grün = Clippen an, rot = pausiert, gelb = startet. Nie in Aufnahmen sichtbar

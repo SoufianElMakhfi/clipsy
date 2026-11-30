@@ -13,7 +13,7 @@ public sealed class AppSettings
     public int Fps { get; set; } = 60;               // 30 oder 60
     public string Monitor { get; set; } = PrimaryMonitor;  // Desktop-Aufnahme ohne Spiel: "primary" oder Gerätename (\.\DISPLAY2)
     public string Codec { get; set; } = "auto";      // "auto" (AV1 > HEVC > H.264), "hevc" oder "h264" (maximal kompatibel)
-    public int ClipSeconds { get; set; } = 30;
+    public int ClipSeconds { get; set; } = 90;       // Standard: 1,5 Minuten
     public string OutputFolder { get; set; } = DefaultFolder;
     public string AudioOutput { get; set; } = AudioDevices.Auto;   // Spiel-Sound: off / auto / default / Geräte-ID
     public string Microphone { get; set; } = AudioDevices.Off;     // Mikrofon: standardmäßig aus (Datenschutz)

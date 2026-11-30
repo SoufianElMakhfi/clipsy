@@ -271,6 +271,7 @@ public class SettingsTests
     {
         var s = new AppSettings().Normalize();
         Assert.Equal(1080, s.Height);
+        Assert.Equal(90, s.ClipSeconds); // 1,5 Minuten
         Assert.Equal(60, s.Fps);
         Assert.Equal("F10", s.ClipHotkey);
         Assert.Equal("auto", s.Codec);
