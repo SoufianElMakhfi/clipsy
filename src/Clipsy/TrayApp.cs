@@ -20,6 +20,9 @@ internal sealed class TrayApp : ApplicationContext
     readonly ToolStripMenuItem toggleItem = new("Pausieren");
     Form? settingsForm;
     bool saving;
+    bool hotkeysPaused;
+    CaptureTarget? pendingGame;
+    int pendingTicks;
     bool codecHintShown;
     string? balloonStoreCodec;
 
@@ -80,7 +83,7 @@ internal sealed class TrayApp : ApplicationContext
     void OnTick()
     {
         if (recorder is null) return;
-        var game = TargetTracker.FindFullscreenForeground();
+        var game = StableGame(TargetTracker.FindFullscreenForeground());
         if (recorder.Enabled)
         {
             if (game is not null)
@@ -93,9 +96,22 @@ internal sealed class TrayApp : ApplicationContext
         UpdateVisuals();
     }
 
+    /// <summary>
+    /// Ein Vollbild-Fenster wird erst nach 3 s als Spiel übernommen. Sonst startet jeder kurze Vollbild-Moment
+    /// (Snipping Tool, Alt+Tab …) die Aufnahme neu, der Puffer ist weg und F10 geht ein paar Sekunden nicht.
+    /// </summary>
+    CaptureTarget? StableGame(CaptureTarget? candidate)
+    {
+        if (candidate is null) { pendingGame = null; pendingTicks = 0; return null; }
+        if (recorder?.Target is { } cur && cur.Hwnd == candidate.Hwnd && cur.Monitor == candidate.Monitor) return candidate;
+        if (pendingGame is null || pendingGame.Hwnd != candidate.Hwnd) { pendingGame = candidate; pendingTicks = 0; }
+        return ++pendingTicks >= 3 ? candidate : null;
+    }
+
     void RegisterHotkeys()
     {
         hotkeys.UnregisterAll();
+        if (hotkeysPaused) return;
         var failed = new List<string>();
         if (Hotkey.TryParse(settings.ClipHotkey, out var clip) && !hotkeys.Register(clip, SaveClip))
             failed.Add(settings.ClipHotkey);
@@ -113,9 +129,15 @@ internal sealed class TrayApp : ApplicationContext
 
     async void SaveClip()
     {
-        if (recorder is null || saving) return;
+        if (recorder is null) return;
+        if (saving)
+        {
+            Log.Write("Clip-Taste: ignoriert, vorheriger Clip wird noch gespeichert");
+            return;
+        }
         if (!recorder.Enabled)
         {
+            Log.Write("Clip-Taste: Clipsy ist pausiert");
             overlay.Flash(Brand.Red);
             Notify("Clipsy ist pausiert", string.IsNullOrEmpty(settings.ToggleHotkey)
                 ? "Über das Tray-Menü wieder aktivieren" : $"Mit {settings.ToggleHotkey} wieder aktivieren", Brand.Red);
@@ -123,11 +145,13 @@ internal sealed class TrayApp : ApplicationContext
         }
         if (recorder.State != RecorderState.Recording)
         {
+            Log.Write($"Clip-Taste: Aufnahme noch nicht bereit ({recorder.State})");
             overlay.Flash(Brand.Orange);
             Notify("Noch kein Clip möglich", "Aufnahme startet gerade – gleich nochmal versuchen", Brand.Orange);
             return;
         }
         saving = true;
+        Log.Write("Clip-Taste: speichere …");
         overlay.Flash(Color.White);
         try
         {
@@ -151,6 +175,8 @@ internal sealed class TrayApp : ApplicationContext
         catch (Exception ex)
         {
             Log.Write($"Clip-Fehler: {ex}");
+            overlay.Flash(Brand.Red);
+            Notify("Clip fehlgeschlagen", "Details stehen im Log – Aufnahme läuft weiter", Brand.Red);
         }
         finally { saving = false; }
     }
@@ -227,7 +253,6 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        hotkeys.UnregisterAll(); // sonst landet z. B. F10 nicht im Tasten-Feld
         Action<AppSettings> onSaved = s =>
         {
             settings = s;
@@ -237,11 +262,14 @@ internal sealed class TrayApp : ApplicationContext
             overlay.SetCorner(settings.OverlayCorner);
             if (settings.ShowOverlay) overlay.Show(); else overlay.Hide();
             codecHintShown = false;
+            RegisterHotkeys(); // geänderte Tasten sofort aktiv (außer während einer Tasten-Aufnahme)
         };
         if (WebSettingsForm.IsAvailable())
         {
             var web = new WebSettingsForm(settings, () => recorder?.Encoder, Status, () => recorder?.Mode ?? "–", Toggle, OpenFolder);
             web.Saved += onSaved;
+            // F10 & Co. bleiben aktiv, solange das Fenster offen ist – nur beim Aufnehmen einer Taste kurz aus
+            web.RecordingKeys += on => { hotkeysPaused = on; RegisterHotkeys(); };
             settingsForm = web;
         }
         else
@@ -249,11 +277,14 @@ internal sealed class TrayApp : ApplicationContext
             // Ohne WebView2-Laufzeit (sehr selten): schlichtes Fenster
             var classic = new SettingsForm(settings, () => recorder?.Encoder, Status, Toggle, OpenFolder);
             classic.Saved += onSaved;
+            hotkeysPaused = true; // einfaches Fenster: Tasten-Feld braucht die Tasten, solange es offen ist
+            RegisterHotkeys();
             settingsForm = classic;
         }
         settingsForm.FormClosed += (_, _) =>
         {
             settingsForm = null;
+            hotkeysPaused = false;
             RegisterHotkeys();
         };
         settingsForm.Show();

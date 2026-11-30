@@ -14,6 +14,8 @@ namespace Clipsy;
 internal sealed class WebSettingsForm : Form
 {
     public event Action<AppSettings>? Saved;
+    /// <summary>true, solange ein Tasten-Feld auf eine Eingabe wartet (dann müssen die globalen Hotkeys kurz pausieren).</summary>
+    public event Action<bool>? RecordingKeys;
 
     static readonly JsonSerializerOptions json = new(JsonSerializerDefaults.Web);
     readonly WebView2 web = new() { Dock = DockStyle.Fill };
@@ -166,6 +168,7 @@ internal sealed class WebSettingsForm : Form
                 case "toggle": toggle(); PostStatus(); break;
                 case "openFolder": openFolder(); break;
                 case "browse": Browse(); break;
+                case "recordKeys": RecordingKeys?.Invoke(msg!["on"]?.GetValue<bool>() == true); break;
                 case "openStore":
                     var codec = (string?)msg!["codec"];
                     if (codec is "AV1" or "HEVC") CodecSupport.OpenStore(codec);

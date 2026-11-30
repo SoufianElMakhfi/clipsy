@@ -18,6 +18,13 @@ internal static class TargetTracker
         "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow", "TopLevelWindowForOverflowXamlIsland",
     };
 
+    /// <summary>Windows-Werkzeuge mit Vollbild-Overlay – sind keine Spiele.</summary>
+    static readonly HashSet<string> ignoredProcesses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "SnippingTool", "ScreenClippingHost", "ScreenSketch", "ShellExperienceHost", "StartMenuExperienceHost",
+        "SearchHost", "LockApp", "ShellHost",
+    };
+
     static readonly int ownPid = Environment.ProcessId;
 
     public static CaptureTarget? FindFullscreenForeground()
@@ -31,6 +38,8 @@ internal static class TargetTracker
 
         Native.GetWindowThreadProcessId(hwnd, out uint pid);
         if (pid == ownPid) return null;
+        var name = ProcessName(pid);
+        if (ignoredProcesses.Contains(name)) return null;
 
         if (!Native.GetWindowRect(hwnd, out var r)) return null;
         var mon = Native.MonitorFromWindow(hwnd, Native.MONITOR_DEFAULTTONEAREST);
@@ -41,7 +50,7 @@ internal static class TargetTracker
         bool fullscreen = r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;
         if (!fullscreen) return null;
 
-        return new CaptureTarget(hwnd, mon, ProcessName(pid), OutputIndex(m));
+        return new CaptureTarget(hwnd, mon, name, OutputIndex(m));
     }
 
     public static CaptureTarget PrimaryMonitor()

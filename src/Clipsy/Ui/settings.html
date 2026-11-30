@@ -396,10 +396,17 @@ function renderKeys() {
   });
 }
 let recording = null;
+// Globale Hotkeys (F10 …) nur pausieren, solange wirklich eine Taste aufgenommen wird
+function stopRecording() {
+  if (!recording) return;
+  recording.classList.remove("rec"); recording = null; post({ type: "recordKeys", on: false });
+}
 $$(".key").forEach(b => b.onclick = () => {
   $$(".key").forEach(x => x.classList.remove("rec"));
+  if (!recording) post({ type: "recordKeys", on: true });
   recording = b; b.classList.add("rec"); b.innerHTML = '<span class="hint">Kombination drücken …</span>';
 });
+window.addEventListener("blur", () => { if (recording) { stopRecording(); renderKeys(); } });
 document.addEventListener("keydown", e => {
   if (!recording) return;
   e.preventDefault(); e.stopPropagation();
@@ -415,9 +422,9 @@ document.addEventListener("keydown", e => {
     if (other && other.toLowerCase() === combo.toLowerCase()) { flash("Diese Taste ist schon belegt", true); }
     else S[k] = combo;
   }
-  recording.classList.remove("rec"); recording = null; renderKeys(); save();
+  stopRecording(); renderKeys(); save();
 }, true);
-document.addEventListener("click", e => { if (recording && !recording.contains(e.target)) { recording.classList.remove("rec"); recording = null; renderKeys(); } });
+document.addEventListener("click", e => { if (recording && !recording.contains(e.target)) { stopRecording(); renderKeys(); } });
 
 // ---------- Ecken-Wähler ----------
 function renderCorners() {

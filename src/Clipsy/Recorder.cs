@@ -243,14 +243,14 @@ internal sealed class Recorder : IDisposable
     public async Task<string?> SaveClipAsync()
     {
         var s = session;
-        if (s is null || s.Process.HasExited) return null;
+        if (s is null || s.Process.HasExited) { Log.Write("Clip fehlgeschlagen: keine laufende Aufnahme"); return null; }
         var clipSeconds = settings.ClipSeconds;
         var folder = settings.OutputFolder;
 
         var ext = FfmpegArgs.SegmentExtension(s.Encoder);
         var files = new DirectoryInfo(s.Dir).GetFiles("seg*." + ext).Select(f => (f.Name, f.LastWriteTimeUtc));
         var selected = SegmentSelector.Select(files, DateTime.UtcNow, clipSeconds, FfmpegArgs.SegmentSeconds);
-        if (selected.Count == 0) return null;
+        if (selected.Count == 0) { Log.Write("Clip fehlgeschlagen: keine passenden Segmente im Puffer"); return null; }
 
         Directory.CreateDirectory(folder);
         var name = $"{SafeName(target?.Name)}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.mp4";
