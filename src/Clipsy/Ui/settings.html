@@ -88,6 +88,15 @@
 
   /* Eigenes Dropdown */
   .select { position: relative; min-width: 300px; }
+  /* Lautstärke-Regler */
+  .vol { display: flex; align-items: center; gap: 14px; min-width: 300px; }
+  .vol input { flex: 1; -webkit-appearance: none; appearance: none; height: 6px; border-radius: 6px; cursor: pointer;
+    background: linear-gradient(90deg, var(--accent) var(--p, 50%), #333333 var(--p, 50%)); outline: none; }
+  .vol input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #f2f2f2;
+    border: 3px solid var(--accent); box-shadow: 0 2px 8px rgba(0,0,0,.4); transition: transform .15s; }
+  .vol input:hover::-webkit-slider-thumb { transform: scale(1.12); }
+  .vol output { width: 48px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+  .vol.off { opacity: .35; pointer-events: none; }
   .select > button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px;
     background: #141414; border: 1px solid var(--line-hi); text-align: left; transition: .15s; }
   .select > button:hover, .select.open > button { border-color: rgba(255,122,26,.5); }
@@ -226,7 +235,13 @@
       <p class="lead">„Automatisch“ bevorzugt USB-Geräte wie Headsets und USB-Mikros – Ein- und Ausstecken wird erkannt.</p>
       <div class="card">
         <div class="row"><div class="label"><b>Spiel-Sound</b><span>Was du hörst, landet im Clip.</span></div><div class="select" id="out"></div></div>
+        <div class="row"><div class="label"><b>Lautstärke Spiel-Sound</b><span>Wirkt sofort, ohne Neustart der Aufnahme.</span></div>
+          <div class="vol" id="vol-game"><input type="range" min="0" max="100" step="5" data-k="gameVolume"><output></output></div></div>
+      </div>
+      <div class="card">
         <div class="row"><div class="label"><b>Mikrofon</b><span>Standardmäßig aus – nimmt sonst auch Gespräche im Raum auf.</span></div><div class="select" id="mic"></div></div>
+        <div class="row"><div class="label"><b>Lautstärke Mikrofon</b><span>50 % ist Standard – die Stimme ist sonst meist lauter als das Spiel.</span></div>
+          <div class="vol" id="vol-mic"><input type="range" min="0" max="200" step="5" data-k="micVolume"><output></output></div></div>
       </div>
     </section>
 
@@ -277,6 +292,7 @@
       <div class="card">
         <div class="row"><div class="label"><b>Ton beim Speichern</b><span>Kurzer Systemton als Bestätigung.</span></div><label class="switch"><input type="checkbox" data-k="clipSound"><span></span></label></div>
         <div class="row"><div class="label"><b>Mit Windows starten</b><span>Empfohlen – so ist Clippen immer an.</span></div><label class="switch"><input type="checkbox" data-k="autostart"><span></span></label></div>
+        <div class="row"><div class="label"><b>Automatisch aktualisieren</b><span>Neue Versionen werden installiert, wenn kein Spiel läuft und du gerade nichts machst.</span></div><label class="switch"><input type="checkbox" data-k="autoUpdate"><span></span></label></div>
       </div>
     </section>
   </main>
@@ -326,6 +342,17 @@ function initSwitches() {
   });
 }
 
+// ---------- Lautstärke ----------
+function initSliders() {
+  $$(".vol input").forEach(i => {
+    const show = () => { i.parentElement.style.setProperty("--p", (i.value / i.max * 100) + "%"); $("output", i.parentElement).textContent = i.value + " %"; };
+    i.value = S[i.dataset.k]; show();
+    i.oninput = () => { S[i.dataset.k] = +i.value; show(); save(); };
+  });
+  $("#vol-game").classList.toggle("off", S.audioOutput === "off");
+  $("#vol-mic").classList.toggle("off", S.microphone === "off");
+}
+
 // ---------- Dropdown ----------
 const chevron = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 function makeSelect(el, items, value, onPick) {
@@ -371,8 +398,8 @@ function renderSelects() {
   ];
   if (!monItems.some(i => i.v === S.monitor)) monItems.push({ v: S.monitor, t: "Gespeicherter Monitor (nicht angeschlossen)", badge: "FEHLT", badgeCls: "grey" });
   makeSelect($("#monitor"), monItems, S.monitor, v => { S.monitor = v; renderSelects(); save(); });
-  makeSelect($("#out"), deviceItems(D.output, D.autoOutput, S.audioOutput), S.audioOutput, v => { S.audioOutput = v; renderSelects(); save(); });
-  makeSelect($("#mic"), deviceItems(D.input, D.autoInput, S.microphone), S.microphone, v => { S.microphone = v; renderSelects(); save(); });
+  makeSelect($("#out"), deviceItems(D.output, D.autoOutput, S.audioOutput), S.audioOutput, v => { S.audioOutput = v; renderSelects(); initSliders(); save(); });
+  makeSelect($("#mic"), deviceItems(D.input, D.autoInput, S.microphone), S.microphone, v => { S.microphone = v; renderSelects(); initSliders(); save(); });
 }
 
 // ---------- Tasten ----------
@@ -480,13 +507,13 @@ window.chrome?.webview?.addEventListener("message", e => {
     case "init":
       S = m.settings; D = m.devices; codecs = m.codecs; encoder = m.encoder; logo = m.logo;
       $("#logo").src = $("#logo2").src = logo; $("#version").textContent = "Version " + m.version;
-      initSegs(); initSwitches(); renderSelects(); renderKeys(); renderDerived(); renderStatus(m.status);
+      initSegs(); initSwitches(); initSliders(); renderSelects(); renderKeys(); renderDerived(); renderStatus(m.status);
       break;
     case "status": encoder = m.encoder; renderStatus(m.status); renderDerived(); break;
     case "codecs": codecs = m.codecs; renderDerived(); break;
     case "folder": S.outputFolder = m.path; renderDerived(); save(); break;
     case "saved": flash("✓ Gespeichert"); break;
-    case "error": flash(m.message, true); if (m.settings) { S = m.settings; initSegs(); initSwitches(); renderSelects(); renderKeys(); renderDerived(); } break;
+    case "error": flash(m.message, true); if (m.settings) { S = m.settings; initSegs(); initSwitches(); initSliders(); renderSelects(); renderKeys(); renderDerived(); } break;
   }
 });
 post({ type: "ready" });

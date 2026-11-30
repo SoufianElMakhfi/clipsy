@@ -17,6 +17,10 @@ public sealed class AppSettings
     public string OutputFolder { get; set; } = DefaultFolder;
     public string AudioOutput { get; set; } = AudioDevices.Auto;   // Spiel-Sound: off / auto / default / Geräte-ID
     public string Microphone { get; set; } = AudioDevices.Off;     // Mikrofon: standardmäßig aus (Datenschutz)
+    public int GameVolume { get; set; } = 100;       // Spiel-Sound in Prozent (0–100)
+    public int MicVolume { get; set; } = 50;         // Mikrofon in Prozent (0–200) – Stimme ist sonst oft viel zu laut
+    public bool AutoUpdate { get; set; } = true;     // neue Versionen von GitHub automatisch installieren
+    public string LastVersion { get; set; } = "";    // zuletzt gestartete Version → Meldung nach einem Update
     public bool ShowOverlay { get; set; } = true;
     public OverlayCorner OverlayCorner { get; set; } = OverlayCorner.TopLeft;
     public bool ClipSound { get; set; } = true;
@@ -53,6 +57,8 @@ public sealed class AppSettings
         if (Codec is not ("auto" or "hevc" or "h264")) Codec = "auto";
         ClipSeconds = Math.Clamp(ClipSeconds, 5, MaxClipSeconds);
         if (string.IsNullOrWhiteSpace(Monitor) || Monitor.Length > 64) Monitor = PrimaryMonitor;
+        GameVolume = Math.Clamp(GameVolume, 0, 100);
+        MicVolume = Math.Clamp(MicVolume, 0, 200);
         if (string.IsNullOrWhiteSpace(AudioOutput) || AudioOutput.Length > 300) AudioOutput = AudioDevices.Auto;
         if (string.IsNullOrWhiteSpace(Microphone) || Microphone.Length > 300) Microphone = AudioDevices.Off;
         if (string.IsNullOrWhiteSpace(OutputFolder) || !Path.IsPathFullyQualified(OutputFolder)) OutputFolder = DefaultFolder;

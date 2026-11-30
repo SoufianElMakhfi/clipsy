@@ -91,6 +91,12 @@ internal sealed class Recorder : IDisposable
                        s.AudioOutput != settings.AudioOutput || s.Microphone != settings.Microphone;
         settings = s;
         if (restart) { StopSession(); nextStartUtc = DateTime.MinValue; }
+        else if (session is { } cur)
+        {
+            // Lautstärke ändert sich live – Puffer bleibt erhalten
+            if (cur.GamePump is { } g) g.Volume = s.GameVolume / 100f;
+            if (cur.MicPump is { } m) m.Volume = s.MicVolume / 100f;
+        }
     }
 
     /// <summary>Watchdog, ca. jede Sekunde vom UI-Timer aufgerufen.</summary>
@@ -178,8 +184,11 @@ internal sealed class Recorder : IDisposable
             Directory.CreateDirectory(dir);
             var (outId, micId) = ResolveDevices();
             lastDeviceCheckUtc = DateTime.UtcNow;
-            if (settings.AudioOutput != AudioDevices.Off) pumps.Add(new AudioPump(outId, loopback: true));
-            if (micId != null) pumps.Add(new AudioPump(micId, loopback: false));
+            AudioPump? gamePump = null, micPump = null;
+            if (settings.AudioOutput != AudioDevices.Off)
+                pumps.Add(gamePump = new AudioPump(outId, loopback: true) { Volume = settings.GameVolume / 100f });
+            if (micId != null)
+                pumps.Add(micPump = new AudioPump(micId, loopback: false) { Volume = settings.MicVolume / 100f });
 
             var src = useDesktopDuplication ? new CaptureSource(CaptureMode.DesktopDuplication, 0, t.OutputIndex)
                     : t.IsWindow ? new CaptureSource(CaptureMode.Window, t.Hwnd.ToInt64(), t.OutputIndex)
@@ -211,7 +220,7 @@ internal sealed class Recorder : IDisposable
             foreach (var pump in pumps) pump.Start();
 
             session = new Session(p, dir, pumps, errors, DateTime.UtcNow, src)
-                { OutputDeviceId = outId, MicDeviceId = micId, Encoder = encoder! };
+                { OutputDeviceId = outId, MicDeviceId = micId, Encoder = encoder!, GamePump = gamePump, MicPump = micPump };
             State = RecorderState.Starting;
             Log.Write($"Aufnahme gestartet: {src.Mode}, {settings.Height}p{settings.Fps}, {encoder}, Tonquellen={pumps.Count}");
         }
@@ -326,6 +335,8 @@ internal sealed class Recorder : IDisposable
         public string? OutputDeviceId { get; init; }
         public string? MicDeviceId { get; init; }
         public string Encoder { get; init; } = "";
+        public AudioPump? GamePump { get; init; }
+        public AudioPump? MicPump { get; init; }
         public Process Process { get; } = process;
         public string Dir { get; } = dir;
         public DateTime StartedUtc { get; } = startedUtc;

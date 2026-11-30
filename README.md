@@ -28,6 +28,11 @@
   Clip-Länge (15 s bis 5 Min), Tasten ändern, Speicherort, Status-Punkt, Autostart
 - **Audiogeräte:** Spiel-Sound und Mikrofon wählbar – „Automatisch“ bevorzugt USB-Geräte (Headset, USB-Mikro),
   sonst Windows-Standard; Ein-/Ausstecken wird erkannt. Mikrofon ist standardmäßig aus.
+- **Lautstärke:** Regler für Spiel-Sound (0–100 %) und Mikrofon (0–200 %, Standard 50 %) – wirkt sofort,
+  ohne die Aufnahme neu zu starten
+- **Automatische Updates:** Clipsy prüft alle 6 Stunden die GitHub-Releases, lädt neue Versionen herunter,
+  prüft die SHA256-Prüfsumme und installiert erst, wenn kein Spiel läuft und der PC 3 Minuten unbenutzt ist.
+  Abschaltbar im ⚙. Liegt Clipsy in einem schreibgeschützten Ordner (z. B. `C:\Program Files`), kommt nur ein Hinweis.
 - **Clip-Ordner öffnen** direkt aus Tray-Menü oder Einstellungen
 - Hardware-Encoding automatisch (NVIDIA NVENC → AMD AMF → Intel QSV → CPU), qualitätsbasiert.
   Format „Automatisch“: **AV1**, wenn die Grafikkarte es kann (RTX 40/50, RX 7000/9000, Intel Arc),

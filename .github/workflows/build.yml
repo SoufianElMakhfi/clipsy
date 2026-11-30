@@ -62,4 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           Compress-Archive out/Clipsy/* Clipsy-win64.zip
-          gh release create $env:GITHUB_REF_NAME Clipsy-win64.zip --generate-notes --title "Clipsy $env:GITHUB_REF_NAME"
+          # Prüfsumme für das Auto-Update (Clipsy installiert nur, wenn sie passt)
+          $hash = (Get-FileHash Clipsy-win64.zip -Algorithm SHA256).Hash.ToLower()
+          Set-Content Clipsy-win64.zip.sha256 "$hash  Clipsy-win64.zip" -Encoding ascii -NoNewline
+          gh release create $env:GITHUB_REF_NAME Clipsy-win64.zip Clipsy-win64.zip.sha256 --generate-notes --title "Clipsy $env:GITHUB_REF_NAME"

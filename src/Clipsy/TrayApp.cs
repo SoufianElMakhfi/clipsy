@@ -24,7 +24,9 @@ internal sealed class TrayApp : ApplicationContext
     CaptureTarget? pendingGame;
     int pendingTicks;
     bool codecHintShown;
-    string? balloonStoreCodec;
+    Action? balloonClick;
+    readonly Updater updater = new();
+    bool updateHintShown;
 
     public TrayApp()
     {
@@ -47,8 +49,8 @@ internal sealed class TrayApp : ApplicationContext
 
         tray = new NotifyIcon { Text = "Clipsy", Visible = true, ContextMenuStrip = menu, Icon = IconFor(Brand.Orange) };
         tray.DoubleClick += (_, _) => OpenSettings();
-        tray.BalloonTipClicked += (_, _) => { if (balloonStoreCodec != null) CodecSupport.OpenStore(balloonStoreCodec); };
-        tray.BalloonTipClosed += (_, _) => balloonStoreCodec = null;
+        tray.BalloonTipClicked += (_, _) => balloonClick?.Invoke();
+        tray.BalloonTipClosed += (_, _) => balloonClick = null;
 
         overlay.SetCorner(settings.OverlayCorner);
         if (settings.ShowOverlay) overlay.Show();
@@ -75,6 +77,7 @@ internal sealed class TrayApp : ApplicationContext
                                                null, Timeout.Infinite, executeOnlyOnce: false);
 
         RegisterHotkeys();
+        AnnounceUpdate();
         timer.Tick += (_, _) => OnTick();
         timer.Start();
         UpdateVisuals();
@@ -94,6 +97,31 @@ internal sealed class TrayApp : ApplicationContext
         recorder.Tick();
         compressor?.Tick(gameRunning: game is not null);
         UpdateVisuals();
+        UpdateTick(gameRunning: recorder.Target is { IsWindow: true });
+    }
+
+    void UpdateTick(bool gameRunning)
+    {
+        updater.Tick(settings.AutoUpdate);
+
+        if (updater.ManualOnly is { } v && !updateHintShown)
+        {
+            updateHintShown = true;
+            balloonClick = () => Process.Start(new ProcessStartInfo(Updater.ReleasesUrl) { UseShellExecute = true });
+            tray.ShowBalloonTip(10000, $"Clipsy {v} ist da",
+                "Der Programmordner ist schreibgeschützt, deshalb kein automatisches Update. Hier klicken zum Herunterladen.", ToolTipIcon.Info);
+        }
+
+        // Installieren nur, wenn es niemanden stört: kein Spiel, kein Speichern, Einstellungen zu, 3 Min. keine Eingabe
+        if (updater.Ready is null || !settings.AutoUpdate || gameRunning || saving || settingsForm is not null) return;
+        if (Updater.IdleTime() < TimeSpan.FromMinutes(3)) return;
+        if (!updater.Install()) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, ArgumentList = { "--after-update", Environment.ProcessId.ToString() } });
+            Quit();
+        }
+        catch (Exception ex) { Log.Write($"Neustart nach Update fehlgeschlagen: {ex.Message}"); }
     }
 
     /// <summary>
@@ -106,6 +134,17 @@ internal sealed class TrayApp : ApplicationContext
         if (recorder?.Target is { } cur && cur.Hwnd == candidate.Hwnd && cur.Monitor == candidate.Monitor) return candidate;
         if (pendingGame is null || pendingGame.Hwnd != candidate.Hwnd) { pendingGame = candidate; pendingTicks = 0; }
         return ++pendingTicks >= 3 ? candidate : null;
+    }
+
+    /// <summary>Nach einem Update einmal kurz Bescheid geben.</summary>
+    void AnnounceUpdate()
+    {
+        var now = Updater.Current.ToString(3);
+        if (settings.LastVersion == now) return;
+        bool updated = settings.LastVersion.Length > 0;
+        settings.LastVersion = now;
+        try { settings.Save(); } catch (Exception ex) { Log.Write($"Speichern fehlgeschlagen: {ex.Message}"); }
+        if (updated) Notify($"Clipsy aktualisiert auf {now}", "Läuft weiter wie gewohnt", Brand.Accent, ToastIcon.Check);
     }
 
     void RegisterHotkeys()
@@ -191,7 +230,7 @@ internal sealed class TrayApp : ApplicationContext
         var missing = CodecSupport.Missing(await CodecSupport.CheckAsync(), recorder?.Encoder, settings.PostCompress);
         if (missing is null) return;
         codecHintShown = true;
-        balloonStoreCodec = missing;
+        balloonClick = () => CodecSupport.OpenStore(missing);
         var price = missing == "AV1" ? "kostenlos" : "0,99 €";
         tray.ShowBalloonTip(10000, $"{missing}-Erweiterung fehlt",
             $"Die Windows-Medienwiedergabe braucht die {missing}-Erweiterung ({price}), um deine Clips abzuspielen. " +

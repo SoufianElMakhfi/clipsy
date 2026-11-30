@@ -8,8 +8,14 @@ internal static class Program
     static extern bool AllowSetForegroundWindow(int processId);
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        // Neustart nach Update: warten, bis die alte Version beendet ist (sonst greift die Einzel-Instanz-Sperre)
+        if (args.Length == 2 && args[0] == "--after-update" && int.TryParse(args[1], out int oldPid))
+        {
+            try { using var old = System.Diagnostics.Process.GetProcessById(oldPid); old.WaitForExit(20000); } catch { }
+        }
+
         using var mutex = new Mutex(true, @"Local\Clipsy.SingleInstance", out bool first);
         if (!first)
         {
@@ -31,7 +37,8 @@ internal static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetColorMode(SystemColorMode.System); // hell/dunkel wie Windows
-        Log.Write("Clipsy gestartet");
+        Log.Write($"Clipsy {Updater.Current.ToString(3)} gestartet");
+        Task.Run(Updater.CleanupOld);
         Application.Run(new TrayApp());
     }
 }
