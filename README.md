@@ -1,4 +1,4 @@
-<img src="src/Clipsy/Assets/clipsy.png" width="96" align="right" alt="Clipsy-Logo">
+<img src="src/Clipsy/Assets/clipsy.png" width="48" align="right" alt="Clipsy-Logo">
 
 # Clipsy
 
