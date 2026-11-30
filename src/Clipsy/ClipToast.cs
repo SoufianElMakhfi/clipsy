@@ -8,6 +8,8 @@ namespace Clipsy;
 
 public enum ToastCorner { TopRight, BottomRight }
 
+public enum ToastIcon { Check, Warn, Pause, Play }
+
 /// <summary>
 /// Kurze Meldung, die von rechts hereingleitet (oben rechts oder unten rechts über der Taskleiste),
 /// ca. 2,5 s stehen bleibt und wieder hinausgleitet. Nie in Aufnahmen sichtbar.
@@ -32,7 +34,7 @@ internal sealed class ClipToast : AlphaWindow
 
     /// <param name="clipPath">Gespeicherter Clip → Klick öffnet den Ordner (nur wenn <paramref name="clickable"/>).</param>
     /// <param name="clickable">false im Spiel, damit die Meldung dort keine Klicks abfängt.</param>
-    public void ShowMessage(string title, string subtitle, Color accent, ToastCorner corner,
+    public void ShowMessage(string title, string subtitle, Color accent, ToastIcon icon, ToastCorner corner,
                             string? clipPath = null, bool clickable = true)
     {
         var screen = Screen.PrimaryScreen ?? Screen.AllScreens[0];
@@ -40,7 +42,7 @@ internal sealed class ClipToast : AlphaWindow
         openPath = clickable ? clipPath : null;
 
         card?.Dispose();
-        card = RenderCard(title, subtitle, accent, openPath is not null);
+        card = RenderCard(title, subtitle, accent, icon, openPath is not null);
         var wa = screen.WorkingArea; // ohne Taskleiste
         int m = (int)(16 * scale);
         target = corner == ToastCorner.BottomRight
@@ -114,54 +116,62 @@ internal sealed class ClipToast : AlphaWindow
         Close_();
     }
 
-    Bitmap RenderCard(string title, string subtitle, Color accent, bool clickable)
+    Bitmap RenderCard(string title, string subtitle, Color accent, ToastIcon icon, bool clickable)
     {
         double s = scale;
-        int w = (int)(352 * s), h = (int)(76 * s), shadow = (int)(12 * s);
-        float radius = (float)(12 * s);
+        int w = (int)(300 * s), h = (int)(64 * s), shadow = (int)(14 * s);
+        float radius = (float)(14 * s);
+        float F(double v) => (float)(v * s);
 
         // 1) Inhalt auf deckendem Bild zeichnen → ClearType-Schrift (scharf statt verpixelt)
         using var face = new Bitmap(w, h, PixelFormat.Format32bppRgb);
         using (var g = Graphics.FromImage(face))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.Clear(Color.FromArgb(30, 30, 30));
 
-            using (var bg = new LinearGradientBrush(new Rectangle(0, 0, w, h), Color.FromArgb(38, 38, 38), Color.FromArgb(28, 28, 28), 90f))
-                g.FillRectangle(bg, 0, 0, w, h);
-
-            // Akzentbalken links (Statusfarbe)
-            using (var ab = new SolidBrush(accent))
-                g.FillRectangle(ab, 0, 0, (float)(4 * s), h);
-
-            int logo = (int)(42 * s);
-            int lx = (int)(18 * s), ly = (h - logo) / 2;
-            using (var clip = Brand.RoundedRect(new RectangleF(lx, ly, logo, logo), (float)(9 * s)))
+            // Rundes Symbol links
+            float d = F(36), ix = F(14), iy = (h - d) / 2f, cx = ix + d / 2, cy = iy + d / 2;
+            using (var ib = new SolidBrush(Color.FromArgb(38, accent))) g.FillEllipse(ib, ix, iy, d, d);
+            using (var pen = new Pen(accent, F(2.2)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            using (var fill = new SolidBrush(accent))
             {
-                g.SetClip(clip);
-                g.DrawImage(Brand.Logo, lx, ly, logo, logo);
-                g.ResetClip();
+                switch (icon)
+                {
+                    case ToastIcon.Check:
+                        g.DrawLines(pen, new PointF[] { new(cx - F(6.5), cy + F(0.5)), new(cx - F(2), cy + F(5)), new(cx + F(7), cy - F(4.5)) });
+                        break;
+                    case ToastIcon.Warn:
+                        g.DrawLine(pen, cx, cy - F(7), cx, cy + F(2));
+                        g.FillEllipse(fill, cx - F(1.6), cy + F(5), F(3.2), F(3.2));
+                        break;
+                    case ToastIcon.Pause:
+                        g.DrawLine(pen, cx - F(3.5), cy - F(6), cx - F(3.5), cy + F(6));
+                        g.DrawLine(pen, cx + F(3.5), cy - F(6), cx + F(3.5), cy + F(6));
+                        break;
+                    case ToastIcon.Play:
+                        g.FillPolygon(fill, new PointF[] { new(cx - F(4), cy - F(6.5)), new(cx + F(7), cy), new(cx - F(4), cy + F(6.5)) });
+                        break;
+                }
             }
 
-            float tx = (float)(74 * s);
-            float right = clickable ? (float)(40 * s) : (float)(16 * s);
-            float tw = w - tx - right;
-            using var titleFont = new Font("Segoe UI Semibold", 11.5f * (float)s, FontStyle.Regular, GraphicsUnit.Point);
+            float tx = F(62), tw = w - tx - (clickable ? F(36) : F(16));
+            using var titleFont = new Font("Segoe UI Semibold", 10.5f * (float)s, FontStyle.Regular, GraphicsUnit.Point);
             using var subFont = new Font("Segoe UI", 9f * (float)s, FontStyle.Regular, GraphicsUnit.Point);
-            using var white = new SolidBrush(Color.FromArgb(244, 244, 244));
-            using var grey = new SolidBrush(Color.FromArgb(160, 160, 160));
+            using var white = new SolidBrush(Color.FromArgb(242, 242, 242));
+            using var grey = new SolidBrush(Color.FromArgb(150, 150, 150));
             using var fmt = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
-            g.DrawString(title, titleFont, white, new RectangleF(tx, (float)(15 * s), tw, (float)(24 * s)), fmt);
-            g.DrawString(subtitle, subFont, grey, new RectangleF(tx, (float)(41 * s), tw, (float)(20 * s)), fmt);
+            g.DrawString(title, titleFont, white, new RectangleF(tx, F(12), tw, F(22)), fmt);
+            g.DrawString(subtitle, subFont, grey, new RectangleF(tx, F(34), tw, F(20)), fmt);
 
             if (clickable)
             {
-                // Ordner-Pfeil rechts: „hier klicken“
-                float cx = w - (float)(22 * s), cy = h / 2f, d = (float)(5 * s);
-                using var pen = new Pen(Brand.Accent, (float)(2 * s)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-                g.DrawLines(pen, new PointF[] { new(cx - d / 2, cy - d), new(cx + d / 2, cy), new(cx - d / 2, cy + d) });
+                // Pfeil rechts: „klicken öffnet den Ordner“
+                float ax = w - F(20), ay = h / 2f, a = F(4.5);
+                using var pen = new Pen(Color.FromArgb(120, 120, 120), F(1.8)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+                g.DrawLines(pen, new PointF[] { new(ax - a / 2, ay - a), new(ax + a / 2, ay), new(ax - a / 2, ay + a) });
             }
         }
 
@@ -184,7 +194,7 @@ internal sealed class ClipToast : AlphaWindow
                 tb.TranslateTransform(shadow, shadow);
                 g.FillPath(tb, path);
             }
-            using var border = new Pen(Color.FromArgb(40, 255, 255, 255), (float)Math.Max(1, s));
+            using var border = new Pen(Color.FromArgb(28, 255, 255, 255), (float)Math.Max(1, s));
             g.DrawPath(border, path);
         }
         return bmp;

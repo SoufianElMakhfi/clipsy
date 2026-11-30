@@ -138,9 +138,6 @@
     border: 1px solid var(--line); }
   .ring { width: 96px; height: 96px; border-radius: 26px; display: grid; place-items: center; position: relative; flex: none; }
   .ring img { width: 78px; height: 78px; border-radius: 20px; }
-  .ring::after { content: ""; position: absolute; inset: -5px; border-radius: 30px; border: 2px solid var(--orange); opacity: .8; transition: .3s; }
-  .ring.on::after { border-color: var(--green); box-shadow: 0 0 28px rgba(46,213,115,.35); }
-  .ring.off::after { border-color: var(--red); box-shadow: 0 0 22px rgba(255,71,87,.25); }
   .hero h2 { font: 650 22px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
   .hero p { color: var(--muted); margin: 4px 0 14px; }
   .hero .actions { display: flex; gap: 10px; }
@@ -157,7 +154,7 @@
   .spot:hover { border-color: var(--accent); }
   .spot.on { border: 0; background-position: center; background-size: cover; box-shadow: 0 0 0 2px var(--accent), 0 0 16px rgba(255,122,26,.5); }
   .spot.toast { width: 34%; height: 15%; border-radius: 5px; }
-  .spot.toast.on { background: linear-gradient(90deg, var(--green) 0 6%, #333333 6%); }
+  .spot.toast.on { background: radial-gradient(circle at 12% 50%, var(--accent) 0 8%, transparent 9%), #2a2a2a; }
   .tl { top: 8px; left: 8px; } .tr { top: 8px; right: 8px; } .bl { bottom: 8px; left: 8px; } .br { bottom: 8px; right: 8px; }
   .br.toast { bottom: calc(11% + 6px); }
   .pick-title { display: flex; justify-content: space-between; align-items: center; }
@@ -202,11 +199,6 @@
             <button class="btn" data-act="openFolder">Clip-Ordner</button>
           </div>
         </div>
-      </div>
-      <div class="facts">
-        <div class="fact"><span>Clip-Taste</span><b id="f-key">F10</b></div>
-        <div class="fact"><span>Clip-Länge</span><b id="f-len">30 s</b></div>
-        <div class="fact"><span>Aufnahme</span><b id="f-enc">–</b></div>
       </div>
       <div id="homeNote"></div>
     </section>
@@ -450,17 +442,14 @@ function missingCodec() {
 function codecNoteHtml() {
   const m = missingCodec();
   if (m === undefined) return "";
-  if (m === null) return '<div class="note ok">✓ Deine Clips laufen auch in der Windows-Medienwiedergabe.</div>';
+  if (m === null) return "";
   const price = m === "AV1" ? "kostenlos" : "0,99 €";
   return `<div class="note warn"><div>⚠ Der Windows-Medienwiedergabe fehlt die ${m}-Erweiterung. Browser, Discord und VLC spielen die Clips trotzdem ab. <a data-store="${m}">${m}-Erweiterung holen (${price}) →</a></div></div>`;
 }
 function renderDerived() {
-  $("#f-key").textContent = S.clipHotkey || "–";
-  $("#f-len").textContent = lenLabel(S.clipSeconds);
-  $("#f-enc").textContent = `${S.height}p${S.fps} · ${encLabel(encoder)}`;
   $("#folder").textContent = S.outputFolder;
   const html = codecNoteHtml();
-  $("#codecNote").innerHTML = html; $("#homeNote").innerHTML = html ? `<div style="margin-top:16px">${html}</div>` : "";
+  $("#codecNote").innerHTML = html; $("#homeNote").innerHTML = html;
   $("#codecRow").style.display = html ? "" : "none";
   $$("[data-store]").forEach(a => a.onclick = () => post({ type: "openStore", codec: a.dataset.store }));
   renderCorners();
@@ -468,7 +457,6 @@ function renderDerived() {
 function renderStatus(st) {
   const cls = st.color === "green" ? "on" : st.color === "red" ? "off" : "";
   $("#sdot").className = "dot " + cls; $("#stext").textContent = st.text;
-  $("#ring").className = "ring " + cls;
   $("#htitle").textContent = st.enabled ? (cls === "on" ? "Clipsy nimmt auf" : "Clipsy startet …") : "Clipsy ist pausiert";
   $("#hsub").textContent = st.enabled
     ? `${S.clipHotkey || "Clip-Taste"} speichert die letzten ${lenLabel(S.clipSeconds)} · ${st.mode}`
