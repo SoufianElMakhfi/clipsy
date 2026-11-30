@@ -10,8 +10,9 @@ namespace Clipsy;
 /// 1. Neueste Release-Version abfragen (nur öffentliche GitHub-API, keine Nutzerdaten).
 /// 2. ZIP + SHA256-Prüfsumme laden, nur von github.com/&lt;Repo&gt;/releases/download/…
 /// 3. Prüfsumme vergleichen, in einen Staging-Ordner entpacken.
-/// 4. Installiert wird erst, wenn kein Spiel läuft und der PC ein paar Minuten nicht benutzt wurde:
-///    laufende Dateien werden in *.old umbenannt (Windows erlaubt das), neue an ihre Stelle verschoben,
+/// 4. Installiert wird beim nächsten Start von Clipsy (meist PC-Start) – oder im laufenden Betrieb, wenn kein Spiel
+///    läuft und der PC 3 Minuten unbenutzt ist; spätestens nach 24 Stunden beim nächsten Moment ohne Spiel.
+///    Laufende Dateien werden in *.old umbenannt (Windows erlaubt das), neue an ihre Stelle verschoben,
 ///    dann startet Clipsy neu. Die *.old-Dateien räumt der nächste Start weg.
 /// </summary>
 internal sealed class Updater
@@ -22,14 +23,50 @@ internal sealed class Updater
 
     static readonly HttpClient http = CreateClient();
 
-    readonly string root = Path.Combine(Log.Dir, "update");
-    string StagingDir => Path.Combine(root, "staged");
+    static readonly string root = Path.Combine(Log.Dir, "update");
+    static string StagingDir => Path.Combine(root, "staged");
+    static string ReadyFile => Path.Combine(root, "ready.txt"); // "0.9.3|2026-11-30T12:00:00Z"
 
     bool busy;
     DateTime nextCheckUtc = DateTime.UtcNow.AddSeconds(90); // nicht direkt beim Hochfahren
 
     /// <summary>Fertig geladene und geprüfte Version, bereit zur Installation.</summary>
     public Version? Ready { get; private set; }
+
+    /// <summary>Seit wann das Update bereitliegt.</summary>
+    public DateTime ReadySinceUtc { get; private set; }
+
+    public Updater()
+    {
+        if (ReadStaged() is { } r) { Ready = r.Version; ReadySinceUtc = r.SinceUtc; }
+    }
+
+    /// <summary>Bereitliegendes, neueres Update (aus einer früheren Sitzung) oder null.</summary>
+    static (Version Version, DateTime SinceUtc)? ReadStaged()
+    {
+        try
+        {
+            if (!File.Exists(ReadyFile) || !File.Exists(Path.Combine(StagingDir, "Clipsy.exe"))) return null;
+            var parts = File.ReadAllText(ReadyFile).Trim().Split('|');
+            var v = ParseVersion(parts[0]);
+            if (v is null || v <= Current) return null;
+            var since = parts.Length > 1 && DateTime.TryParse(parts[1], null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var d) ? d : DateTime.UtcNow;
+            return (v, since);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// Beim Programmstart: liegt ein geprüftes Update bereit, sofort installieren (es läuft noch keine Aufnahme).
+    /// true = installiert, Aufrufer startet die neue Version.
+    /// </summary>
+    public static bool InstallStagedAtStartup()
+    {
+        var staged = ReadStaged();
+        if (staged is null) return false;
+        Log.Write($"Update {staged.Value.Version} liegt bereit – installiere beim Start");
+        return InstallFiles(staged.Value.Version);
+    }
 
     /// <summary>Gefundene Version, die nicht automatisch installiert werden kann (Ordner nicht beschreibbar).</summary>
     public Version? ManualOnly { get; private set; }
@@ -134,7 +171,9 @@ internal sealed class Updater
         File.Delete(zip);
         if (!File.Exists(Path.Combine(StagingDir, "Clipsy.exe"))) throw new InvalidDataException("Clipsy.exe fehlt im Update");
 
-        Log.Write($"Update {latest} geladen und geprüft – wird installiert, sobald der PC unbenutzt ist");
+        File.WriteAllText(ReadyFile, $"{latest}|{DateTime.UtcNow:O}");
+        Log.Write($"Update {latest} geladen und geprüft – wird beim nächsten Start oder in einer Pause installiert");
+        ReadySinceUtc = DateTime.UtcNow;
         Ready = latest;
     }
 
@@ -150,8 +189,16 @@ internal sealed class Updater
         catch { return false; }
     }
 
-    /// <summary>Dateien austauschen. Bei einem Fehler wird alles zurückgerollt.</summary>
     public bool Install()
+    {
+        if (Ready is null) return false;
+        if (InstallFiles(Ready)) return true;
+        Ready = null;
+        return false;
+    }
+
+    /// <summary>Dateien austauschen. Bei einem Fehler wird alles zurückgerollt.</summary>
+    static bool InstallFiles(Version version)
     {
         var dir = Path.GetFullPath(AppContext.BaseDirectory);
         var done = new List<(string Target, string? Old)>();
@@ -178,7 +225,8 @@ internal sealed class Updater
                 File.Move(src, target);
                 done.Add((target, old));
             }
-            Log.Write($"Update {Ready} installiert ({done.Count} Dateien)");
+            Log.Write($"Update {version} installiert ({done.Count} Dateien)");
+            try { File.Delete(ReadyFile); } catch { }
             return true;
         }
         catch (Exception ex)
@@ -193,7 +241,7 @@ internal sealed class Updater
                 }
                 catch { }
             }
-            Ready = null;
+            try { Directory.Delete(root, true); } catch { } // kaputtes Update nicht immer wieder versuchen
             return false;
         }
     }
@@ -205,8 +253,8 @@ internal sealed class Updater
         {
             foreach (var f in Directory.EnumerateFiles(AppContext.BaseDirectory, "*.old", SearchOption.AllDirectories))
                 try { File.Delete(f); } catch { }
-            var staged = Path.Combine(Log.Dir, "update");
-            if (Directory.Exists(staged)) Directory.Delete(staged, true);
+            // Update-Ordner nur löschen, wenn dort kein neueres, noch nicht installiertes Update liegt
+            if (ReadStaged() is null && Directory.Exists(root)) Directory.Delete(root, true);
         }
         catch { }
     }

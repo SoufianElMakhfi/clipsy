@@ -31,7 +31,8 @@
 - **Lautstärke:** Regler für Spiel-Sound (0–100 %) und Mikrofon (0–200 %, Standard 50 %) – wirkt sofort,
   ohne die Aufnahme neu zu starten
 - **Automatische Updates:** Clipsy prüft alle 6 Stunden die GitHub-Releases, lädt neue Versionen herunter,
-  prüft die SHA256-Prüfsumme und installiert erst, wenn kein Spiel läuft und der PC 3 Minuten unbenutzt ist.
+  prüft die SHA256-Prüfsumme und installiert beim nächsten Start von Clipsy (meist PC-Start). Läuft der PC durch:
+  sobald kein Spiel läuft und der PC 3 Minuten unbenutzt ist, spätestens nach 24 Stunden im nächsten Moment ohne Spiel.
   Abschaltbar im ⚙. Liegt Clipsy in einem schreibgeschützten Ordner (z. B. `C:\Program Files`), kommt nur ein Hinweis.
 - **Clip-Ordner öffnen** direkt aus Tray-Menü oder Einstellungen
 - Hardware-Encoding automatisch (NVIDIA NVENC → AMD AMF → Intel QSV → CPU), qualitätsbasiert.

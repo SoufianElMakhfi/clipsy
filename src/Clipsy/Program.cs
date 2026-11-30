@@ -38,6 +38,18 @@ internal static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetColorMode(SystemColorMode.System); // hell/dunkel wie Windows
         Log.Write($"Clipsy {Updater.Current.ToString(3)} gestartet");
+
+        // Hauptweg fürs Update: beim Start installieren, bevor irgendetwas aufnimmt
+        if (AppSettings.Load().AutoUpdate && Updater.InstallStagedAtStartup())
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!)
+                    { UseShellExecute = false, ArgumentList = { "--after-update", Environment.ProcessId.ToString() } });
+                return;
+            }
+            catch (Exception ex) { Log.Write($"Neustart nach Update fehlgeschlagen: {ex.Message}"); }
+        }
         Task.Run(Updater.CleanupOld);
         Application.Run(new TrayApp());
     }

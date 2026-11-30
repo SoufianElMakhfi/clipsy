@@ -113,9 +113,14 @@ internal sealed class TrayApp : ApplicationContext
                 "Der Programmordner ist schreibgeschützt, deshalb kein automatisches Update. Hier klicken zum Herunterladen.", ToolTipIcon.Info);
         }
 
-        // Installieren nur, wenn es niemanden stört: kein Spiel, kein Speichern, Einstellungen zu, 3 Min. keine Eingabe
+        // Im laufenden Betrieb nur, wenn es nicht stört: kein Spiel, kein Speichern, Einstellungen zu und
+        // 3 Min. keine Eingabe – liegt das Update schon 24 h bereit, reicht „kein Spiel“ (Neustart dauert Sekunden).
+        // Hauptweg ist sowieso der nächste Programmstart (siehe Program.cs).
         if (updater.Ready is null || !settings.AutoUpdate || gameRunning || saving || settingsForm is not null) return;
-        if (Updater.IdleTime() < TimeSpan.FromMinutes(3)) return;
+        bool overdue = DateTime.UtcNow - updater.ReadySinceUtc > TimeSpan.FromHours(24);
+        if (!overdue && Updater.IdleTime() < TimeSpan.FromMinutes(3)) return;
+        if (overdue && Updater.IdleTime() < TimeSpan.FromMinutes(3))
+            Log.Write("Update liegt seit 24 h bereit – installiere jetzt (kein Spiel aktiv)");
         if (!updater.Install()) return;
         try
         {
