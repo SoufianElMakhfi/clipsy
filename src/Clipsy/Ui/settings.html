@@ -208,6 +208,7 @@
       <h1>Aufnahme</h1>
       <p class="lead">Clipsy nimmt nur das Spielfenster auf – Overlays wie Discord bleiben draußen.</p>
       <div class="card">
+        <div class="row"><div class="label"><b>Bildschirm</b><span>Wird ohne Spiel aufgenommen. Spiele erkennt Clipsy auf jedem Monitor.</span></div><div class="select" id="monitor"></div></div>
         <div class="row"><div class="label"><b>Qualität</b><span>1080p ist Standard, kein 4K.</span></div><div class="seg" data-k="height" data-o='[[720,"720p"],[1080,"1080p"]]'></div></div>
         <div class="row"><div class="label"><b>Bildrate</b><span>60 FPS für flüssige Clips.</span></div><div class="seg" data-k="fps" data-o='[[30,"30 FPS"],[60,"60 FPS"]]'></div></div>
         <div class="row stack"><div class="label"><b>Clip-Länge</b><span>So viel wird beim Drücken der Clip-Taste rückwirkend gespeichert.</span></div>
@@ -363,6 +364,13 @@ function renderSelects() {
     { v: "hevc", t: "H.265 / HEVC" },
     { v: "h264", t: "H.264 – läuft überall, größere Dateien" },
   ], S.codec, v => { S.codec = v; renderSelects(); save(); });
+  const mons = D.monitors || [];
+  const monItems = [
+    { v: "primary", t: "Hauptmonitor" + (mons.find(m => m.primary) ? " – " + mons.find(m => m.primary).name : ""), badge: "STANDARD" },
+    ...mons.filter(m => !m.primary).map(m => ({ v: m.id, t: m.name })),
+  ];
+  if (!monItems.some(i => i.v === S.monitor)) monItems.push({ v: S.monitor, t: "Gespeicherter Monitor (nicht angeschlossen)", badge: "FEHLT", badgeCls: "grey" });
+  makeSelect($("#monitor"), monItems, S.monitor, v => { S.monitor = v; renderSelects(); save(); });
   makeSelect($("#out"), deviceItems(D.output, D.autoOutput, S.audioOutput), S.audioOutput, v => { S.audioOutput = v; renderSelects(); save(); });
   makeSelect($("#mic"), deviceItems(D.input, D.autoInput, S.microphone), S.microphone, v => { S.microphone = v; renderSelects(); save(); });
 }

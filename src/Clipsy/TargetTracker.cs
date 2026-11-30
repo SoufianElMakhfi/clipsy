@@ -53,12 +53,34 @@ internal static class TargetTracker
         return new CaptureTarget(hwnd, mon, name, OutputIndex(m));
     }
 
-    public static CaptureTarget PrimaryMonitor()
+    /// <summary>Monitor für die Desktop-Aufnahme: der gewählte, sonst (oder wenn abgesteckt) der Hauptmonitor.</summary>
+    public static CaptureTarget DesktopMonitor(string choice)
     {
-        var mon = Native.MonitorFromPoint(new Native.POINT(), Native.MONITOR_DEFAULTTOPRIMARY);
+        var screen = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == choice) ?? Screen.PrimaryScreen ?? Screen.AllScreens[0];
+        var b = screen.Bounds;
+        var mon = Native.MonitorFromPoint(new Native.POINT { X = b.Left + b.Width / 2, Y = b.Top + b.Height / 2 }, Native.MONITOR_DEFAULTTOPRIMARY);
         var mi = new Native.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.MONITORINFO>() };
         int idx = Native.GetMonitorInfo(mon, ref mi) ? OutputIndex(mi.rcMonitor) : 0;
         return new CaptureTarget(IntPtr.Zero, mon, "Desktop", idx);
+    }
+
+    /// <summary>Bildschirm, auf dem ein Ziel liegt (für Meldung und Status-Punkt).</summary>
+    public static Screen ScreenOf(CaptureTarget? t)
+    {
+        var fallback = Screen.PrimaryScreen ?? Screen.AllScreens[0];
+        if (t is null) return fallback;
+        var mi = new Native.MONITORINFO { cbSize = System.Runtime.InteropServices.Marshal.SizeOf<Native.MONITORINFO>() };
+        if (!Native.GetMonitorInfo(t.Monitor, ref mi)) return fallback;
+        var m = mi.rcMonitor;
+        return Screen.AllScreens.FirstOrDefault(s => s.Bounds.Left == m.Left && s.Bounds.Top == m.Top) ?? fallback;
+    }
+
+    /// <summary>Für die Einstellungen: alle Monitore, Hauptmonitor zuerst.</summary>
+    public static List<(string Id, string Name, bool Primary)> Monitors()
+    {
+        var all = Screen.AllScreens;
+        return all.Select((s, i) => (s.DeviceName, $"Monitor {i + 1} – {s.Bounds.Width}×{s.Bounds.Height}", s.Primary))
+                  .OrderByDescending(x => x.Primary).ToList();
     }
 
     static int OutputIndex(Native.RECT m)

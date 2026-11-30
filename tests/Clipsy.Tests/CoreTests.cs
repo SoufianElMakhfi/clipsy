@@ -278,7 +278,14 @@ public class SettingsTests
         Assert.True(s.Autostart);
         Assert.Equal(AudioDevices.Auto, s.AudioOutput);
         Assert.Equal(AudioDevices.Off, s.Microphone); // Mikro nur auf Wunsch
+        Assert.Equal(AppSettings.PrimaryMonitor, s.Monitor); // Hauptmonitor ist Standard
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Normalize_falls_back_to_primary_monitor(string monitor) =>
+        Assert.Equal(AppSettings.PrimaryMonitor, new AppSettings { Monitor = monitor }.Normalize().Monitor);
 
     [Theory]
     [InlineData(30, "30 Sekunden")]

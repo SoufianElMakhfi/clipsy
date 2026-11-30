@@ -62,7 +62,7 @@ internal sealed class TrayApp : ApplicationContext
         else
         {
             recorder = new Recorder(ff, settings);
-            recorder.SetTarget(TargetTracker.PrimaryMonitor());
+            recorder.SetTarget(TargetTracker.DesktopMonitor(settings.Monitor));
             recorder.SetEnabled(true); // nach jedem Start (z. B. PC-Neustart) immer wieder AN
             compressor = new PostCompressor(ff);
             PostCompressor.CleanLeftovers(settings.OutputFolder);
@@ -88,8 +88,8 @@ internal sealed class TrayApp : ApplicationContext
         {
             if (game is not null)
                 recorder.SetTarget(game);
-            else if (recorder.Target is { IsWindow: true } t && !Native.IsWindow(t.Hwnd))
-                recorder.SetTarget(TargetTracker.PrimaryMonitor()); // Spiel beendet
+            else if (recorder.Target is not { IsWindow: true } t || !Native.IsWindow(t.Hwnd))
+                recorder.SetTarget(TargetTracker.DesktopMonitor(settings.Monitor)); // kein Spiel / Spiel beendet / Monitor geändert
         }
         recorder.Tick();
         compressor?.Tick(gameRunning: game is not null);
@@ -126,7 +126,8 @@ internal sealed class TrayApp : ApplicationContext
     {
         // Im Spiel nicht anklickbar, damit die Meldung dort keine Klicks abfängt
         bool inGame = recorder?.Target is { IsWindow: true };
-        if (settings.ShowToast) toast.ShowMessage(title, subtitle, accent, icon, settings.ToastCorner, clipPath, clickable: !inGame);
+        if (settings.ShowToast)
+            toast.ShowMessage(title, subtitle, accent, icon, settings.ToastCorner, TargetTracker.ScreenOf(recorder?.Target), clipPath, clickable: !inGame);
     }
 
     async void SaveClip()
@@ -222,6 +223,7 @@ internal sealed class TrayApp : ApplicationContext
     void UpdateVisuals()
     {
         var (enabled, text, color) = Status();
+        overlay.SetScreen(TargetTracker.ScreenOf(recorder?.Target)); // Punkt auf dem Monitor, der aufgenommen wird
         overlay.SetColor(color);
         tray.Icon = IconFor(color);
         var tip = $"Clipsy – {text}";

@@ -140,7 +140,8 @@ internal sealed class WebSettingsForm : Form
         }
         var output = List(NAudio.CoreAudioApi.DataFlow.Render, out var autoOutput);
         var input = List(NAudio.CoreAudioApi.DataFlow.Capture, out var autoInput);
-        return new { output, input, autoOutput, autoInput };
+        var monitors = TargetTracker.Monitors().Select(m => new { id = m.Id, name = m.Name, primary = m.Primary }).ToList();
+        return new { output, input, autoOutput, autoInput, monitors };
     }
 
     async void PostInit()

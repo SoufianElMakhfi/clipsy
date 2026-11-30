@@ -11,6 +11,7 @@ public sealed class AppSettings
     public string ToggleHotkey { get; set; } = "Ctrl+Shift+F10";
     public int Height { get; set; } = 1080;          // 720 oder 1080
     public int Fps { get; set; } = 60;               // 30 oder 60
+    public string Monitor { get; set; } = PrimaryMonitor;  // Desktop-Aufnahme ohne Spiel: "primary" oder Gerätename (\.\DISPLAY2)
     public string Codec { get; set; } = "auto";      // "auto" (AV1 > HEVC > H.264), "hevc" oder "h264" (maximal kompatibel)
     public int ClipSeconds { get; set; } = 30;
     public string OutputFolder { get; set; } = DefaultFolder;
@@ -23,6 +24,8 @@ public sealed class AppSettings
     public ToastCorner ToastCorner { get; set; } = ToastCorner.TopRight;
     public bool PostCompress { get; set; } = false;  // Clips nachträglich zu AV1 (≈60 % kleiner, kostet CPU-Zeit)
     public bool Autostart { get; set; } = true;
+
+    public const string PrimaryMonitor = "primary";
 
     public static readonly int[] ClipLengths = [15, 30, 45, 60, 90, 120, 180, 300];
     public const int MaxClipSeconds = 300;
@@ -49,6 +52,7 @@ public sealed class AppSettings
         if (Fps is not (30 or 60)) Fps = 60;
         if (Codec is not ("auto" or "hevc" or "h264")) Codec = "auto";
         ClipSeconds = Math.Clamp(ClipSeconds, 5, MaxClipSeconds);
+        if (string.IsNullOrWhiteSpace(Monitor) || Monitor.Length > 64) Monitor = PrimaryMonitor;
         if (string.IsNullOrWhiteSpace(AudioOutput) || AudioOutput.Length > 300) AudioOutput = AudioDevices.Auto;
         if (string.IsNullOrWhiteSpace(Microphone) || Microphone.Length > 300) Microphone = AudioDevices.Off;
         if (string.IsNullOrWhiteSpace(OutputFolder) || !Path.IsPathFullyQualified(OutputFolder)) OutputFolder = DefaultFolder;

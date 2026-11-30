@@ -11,6 +11,7 @@ internal sealed class StatusOverlay : AlphaWindow
     Color color = Brand.Orange;
     Color? flash;
     OverlayCorner corner = OverlayCorner.TopLeft;
+    Rectangle bounds = (Screen.PrimaryScreen ?? Screen.AllScreens[0]).Bounds;
 
     public StatusOverlay()
     {
@@ -48,6 +49,13 @@ internal sealed class StatusOverlay : AlphaWindow
         flashTimer.Start();
     }
 
+    public void SetScreen(Screen s)
+    {
+        if (s.Bounds == bounds) return;
+        bounds = s.Bounds;
+        Render();
+    }
+
     public void SetCorner(OverlayCorner c)
     {
         corner = c;
@@ -58,7 +66,7 @@ internal sealed class StatusOverlay : AlphaWindow
     {
         if (!IsHandleCreated) return;
         int s = SizePx;
-        var b = (Screen.PrimaryScreen ?? Screen.AllScreens[0]).Bounds;
+        var b = bounds;
         int m = (int)Math.Round(8 * DeviceDpi / 96.0);
         var pos = corner switch
         {

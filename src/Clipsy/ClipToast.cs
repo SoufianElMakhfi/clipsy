@@ -34,10 +34,9 @@ internal sealed class ClipToast : AlphaWindow
 
     /// <param name="clipPath">Gespeicherter Clip → Klick öffnet den Ordner (nur wenn <paramref name="clickable"/>).</param>
     /// <param name="clickable">false im Spiel, damit die Meldung dort keine Klicks abfängt.</param>
-    public void ShowMessage(string title, string subtitle, Color accent, ToastIcon icon, ToastCorner corner,
+    public void ShowMessage(string title, string subtitle, Color accent, ToastIcon icon, ToastCorner corner, Screen screen,
                             string? clipPath = null, bool clickable = true)
     {
-        var screen = Screen.PrimaryScreen ?? Screen.AllScreens[0];
         scale = MonitorScale(screen);
         openPath = clickable ? clipPath : null;
 
