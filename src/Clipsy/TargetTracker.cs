@@ -79,8 +79,18 @@ internal static class TargetTracker
     public static List<(string Id, string Name, bool Primary)> Monitors()
     {
         var all = Screen.AllScreens;
-        return all.Select((s, i) => (s.DeviceName, $"Monitor {i + 1} – {s.Bounds.Width}×{s.Bounds.Height}", s.Primary))
-                  .OrderByDescending(x => x.Primary).ToList();
+        var p = (Screen.PrimaryScreen ?? all[0]).Bounds;
+        // Nach Lage benennen – die Nummern von Windows passen oft nicht zu DISPLAY1/2
+        string Where(Rectangle b) =>
+            b.Right <= p.Left ? "links" : b.Left >= p.Right ? "rechts" : b.Bottom <= p.Top ? "oben" : b.Top >= p.Bottom ? "unten" : "";
+        return all.Select(s =>
+            {
+                var w = Where(s.Bounds);
+                var name = s.Primary ? $"{s.Bounds.Width}×{s.Bounds.Height}"
+                         : $"Monitor {(w.Length > 0 ? w : s.DeviceName.TrimStart('\\', '.'))} – {s.Bounds.Width}×{s.Bounds.Height}";
+                return (s.DeviceName, name, s.Primary);
+            })
+            .OrderByDescending(x => x.Primary).ThenBy(x => x.name).ToList();
     }
 
     static int OutputIndex(Native.RECT m)
