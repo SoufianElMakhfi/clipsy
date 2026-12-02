@@ -84,12 +84,7 @@ public class FfmpegArgsTests
     [Fact]
     public void Progress_frame_count_takes_last_value()
     {
-        Assert.Equal(118, VideoPathProbe.LastFrameCount("frame=12
-fps=0
-progress=continue
-frame=118
-progress=end
-"));
+        Assert.Equal(118, VideoPathProbe.LastFrameCount("frame=12\nfps=0\nprogress=continue\r\nframe=118\nprogress=end\n"));
         Assert.Equal(0, VideoPathProbe.LastFrameCount(""));
     }
 
