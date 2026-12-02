@@ -17,6 +17,7 @@ internal sealed class Recorder : IDisposable
     AppSettings settings;
     volatile string? encoder;
     volatile string? encoderCodec;
+    volatile VideoPath videoPath = VideoPath.CpuNv12;
     Task? probe;
     Session? session;
     CaptureTarget? target;
@@ -39,13 +40,14 @@ internal sealed class Recorder : IDisposable
     public RecorderState State { get; private set; } = RecorderState.Off;
     public string? Encoder => encoder;
     public CaptureTarget? Target => target;
-    public string Mode => session?.Source.Mode switch
+    public string Mode => session is not { } s ? "–" : s.Source.Mode switch
     {
-        CaptureMode.Window => "Spielfenster (ohne Overlays)",
-        CaptureMode.Monitor => "Bildschirm",
-        CaptureMode.DesktopDuplication => "Bildschirm (Fallback)",
-        _ => "–",
+        CaptureMode.Window => "Spielfenster (ohne Overlays)" + PathLabel(s.Path),
+        CaptureMode.Monitor => "Bildschirm" + PathLabel(s.Path),
+        _ => "Bildschirm (Fallback)",
     };
+
+    static string PathLabel(VideoPath p) => p == VideoPath.Gpu ? " · GPU direkt" : "";
 
     /// <summary>Encoder passend zum gewählten Codec im Hintergrund ermitteln (einmal pro Codec).</summary>
     void EnsureEncoder()
@@ -54,12 +56,16 @@ internal sealed class Recorder : IDisposable
         if (probe is { IsCompleted: false }) return;
         var codec = settings.Codec;
         encoder = null;
+        int height = settings.Height, fps = settings.Fps;
         probe = Task.Run(() =>
         {
             var e = EncoderProbe.Detect(ffmpeg, codec);
+            var primary = Native.MonitorFromPoint(new Native.POINT(), Native.MONITOR_DEFAULTTOPRIMARY).ToInt64();
+            var path = VideoPathProbe.Detect(ffmpeg, e, primary, height, fps);
+            videoPath = path;
             encoderCodec = codec;
             encoder = e;
-            Log.Write($"Encoder: {e} (gewünscht: {codec})");
+            Log.Write($"Encoder: {e} (gewünscht: {codec}), Bildweg: {path}");
         });
     }
 
@@ -194,8 +200,9 @@ internal sealed class Recorder : IDisposable
                     : t.IsWindow ? new CaptureSource(CaptureMode.Window, t.Hwnd.ToInt64(), t.OutputIndex)
                     : new CaptureSource(CaptureMode.Monitor, t.Monitor.ToInt64(), t.OutputIndex);
 
+            var path = src.Mode == CaptureMode.DesktopDuplication ? VideoPath.CpuNv12 : videoPath;
             var args = FfmpegArgs.Record(src, pumps.Select(x => x.Input).ToList(), encoder!, settings.Height, settings.Fps,
-                                         settings.ClipSeconds, Path.Combine(dir, "seg%03d." + FfmpegArgs.SegmentExtension(encoder!)));
+                                         settings.ClipSeconds, Path.Combine(dir, "seg%03d." + FfmpegArgs.SegmentExtension(encoder!)), path);
             var psi = new ProcessStartInfo(ffmpeg)
             {
                 UseShellExecute = false,
@@ -216,13 +223,14 @@ internal sealed class Recorder : IDisposable
             p.Start();
             Native.KillWithApp(p);
             p.BeginErrorReadLine();
-            try { p.PriorityClass = ProcessPriorityClass.AboveNormal; } catch { }
+            // Das Spiel hat Vorrang: ffmpeg rechnet nur, wenn ein CPU-Kern frei ist (die Pipes puffern Ton ~2 s).
+            try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
             foreach (var pump in pumps) pump.Start();
 
             session = new Session(p, dir, pumps, errors, DateTime.UtcNow, src)
-                { OutputDeviceId = outId, MicDeviceId = micId, Encoder = encoder!, GamePump = gamePump, MicPump = micPump };
+                { OutputDeviceId = outId, MicDeviceId = micId, Encoder = encoder!, Path = path, GamePump = gamePump, MicPump = micPump };
             State = RecorderState.Starting;
-            Log.Write($"Aufnahme gestartet: {src.Mode}, {settings.Height}p{settings.Fps}, {encoder}, Tonquellen={pumps.Count}");
+            Log.Write($"Aufnahme gestartet: {src.Mode}, {settings.Height}p{settings.Fps}, {encoder}, Bildweg={path}, Tonquellen={pumps.Count}");
         }
         catch (Exception ex)
         {
@@ -335,6 +343,7 @@ internal sealed class Recorder : IDisposable
         public string? OutputDeviceId { get; init; }
         public string? MicDeviceId { get; init; }
         public string Encoder { get; init; } = "";
+        public VideoPath Path { get; init; }
         public AudioPump? GamePump { get; init; }
         public AudioPump? MicPump { get; init; }
         public Process Process { get; } = process;

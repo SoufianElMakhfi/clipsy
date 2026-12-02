@@ -53,7 +53,7 @@ internal sealed class TrayApp : ApplicationContext
         tray.BalloonTipClosed += (_, _) => balloonClick = null;
 
         overlay.SetCorner(settings.OverlayCorner);
-        if (settings.ShowOverlay) overlay.Show();
+        overlay.SetWanted(settings.ShowOverlay);
 
         var ff = FfmpegLocator.Find();
         if (ff is null)
@@ -280,6 +280,8 @@ internal sealed class TrayApp : ApplicationContext
         var (enabled, text, color) = Status();
         overlay.SetScreen(TargetTracker.ScreenOf(recorder?.Target)); // Punkt auf dem Monitor, der aufgenommen wird
         overlay.SetColor(color);
+        overlay.SetInGame(recorder?.Target is { IsWindow: true });
+        overlay.UpdateVisibility();
         tray.Icon = IconFor(color);
         var tip = $"Clipsy – {text}";
         tray.Text = tip.Length > 63 ? tip[..63] : tip;
@@ -319,7 +321,7 @@ internal sealed class TrayApp : ApplicationContext
             Autostart.Apply(settings.Autostart);
             recorder?.ApplySettings(settings);
             overlay.SetCorner(settings.OverlayCorner);
-            if (settings.ShowOverlay) overlay.Show(); else overlay.Hide();
+            overlay.SetWanted(settings.ShowOverlay);
             codecHintShown = false;
             RegisterHotkeys(); // geänderte Tasten sofort aktiv (außer während einer Tasten-Aufnahme)
         };

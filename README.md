@@ -14,7 +14,8 @@
 - **F10** speichert einen Clip (Standard: letzte 1,5 Minuten, 1080p60)
 - **Ohne Overlays:** nimmt direkt das Spielfenster auf (Windows Graphics Capture), nicht den Bildschirm –
   Fenster darüber (Discord-Overlay, Benachrichtigungen, Clipsys Status-Punkt …) landen nicht im Clip
-- **Status-Logo:** Clipsy-Logo mit Punkt – grün = Clippen an, rot = pausiert, gelb = startet. Nie in Aufnahmen sichtbar
+- **Status-Logo:** Clipsy-Logo mit Punkt – grün = Clippen an, rot = pausiert, gelb = startet. Nie in Aufnahmen sichtbar.
+  Im Spiel blendet es sich nach 4 s aus (ein Fenster über dem Spiel kostet FPS) und erscheint bei Clip, Pause oder Fehler kurz wieder
 - **Clip-Meldung:** gleitet nach dem Speichern von rechts herein (oben rechts oder unten rechts über der Taskleiste).
   Ein Klick öffnet den Clip-Ordner mit dem neuen Clip markiert (im Spiel bleibt sie klick-durchlässig)
 - **Mehrere Monitore:** ohne Spiel wird der Hauptmonitor aufgenommen (im ⚙ änderbar), Spiele werden auf jedem
@@ -35,6 +36,9 @@
   sobald kein Spiel läuft und der PC 3 Minuten unbenutzt ist, spätestens nach 24 Stunden im nächsten Moment ohne Spiel.
   Abschaltbar im ⚙. Liegt Clipsy in einem schreibgeschützten Ordner (z. B. `C:\Program Files`), kommt nur ein Hinweis.
 - **Clip-Ordner öffnen** direkt aus Tray-Menü oder Einstellungen
+- **Wenig FPS-Verlust:** Das Bild bleibt wie bei ShadowPlay komplett auf der Grafikkarte (NVIDIA), sonst rechnet
+  der Hardware-Encoder die Farben selbst um (keine CPU-Umrechnung). Clipsy testet beim Start, welcher Weg auf dem PC
+  klappt, und nimmt den schnellsten. ffmpeg läuft mit niedriger Priorität – das Spiel hat immer Vorrang
 - Hardware-Encoding automatisch (NVIDIA NVENC → AMD AMF → Intel QSV → CPU), qualitätsbasiert.
   Format „Automatisch“: **AV1**, wenn die Grafikkarte es kann (RTX 40/50, RX 7000/9000, Intel Arc),
   sonst **HEVC** (30-s-Clip 1080p60 ≈ 22 MB statt 71 MB, ohne sichtbaren Unterschied), sonst H.264

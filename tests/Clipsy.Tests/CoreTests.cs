@@ -43,6 +43,57 @@ public class FfmpegArgsTests
     }
 
     [Fact]
+    public void Gpu_path_keeps_frames_on_the_graphics_card()
+    {
+        var g = FfmpegArgs.VideoGraph(new CaptureSource(CaptureMode.Window, 7, 0), 1080, 60, VideoPath.Gpu);
+        Assert.Equal("gfxcapture=hwnd=7:max_framerate=60:capture_cursor=1:display_border=0:dup_frames=1:width=1920:height=1080:resize_mode=scale_aspect,fps=60", g);
+        Assert.DoesNotContain("hwdownload", g);
+    }
+
+    [Fact]
+    public void CpuBgra_path_skips_cpu_conversion()
+    {
+        var g = FfmpegArgs.VideoGraph(new CaptureSource(CaptureMode.Monitor, 9, 0), 720, 30, VideoPath.CpuBgra);
+        Assert.EndsWith(",hwdownload,format=bgra,fps=30", g);
+        Assert.DoesNotContain("nv12", g);
+        Assert.DoesNotContain("scale=", g);
+    }
+
+    [Fact]
+    public void Desktop_duplication_always_scales_on_cpu()
+    {
+        var g = FfmpegArgs.VideoGraph(new CaptureSource(CaptureMode.DesktopDuplication, 0, 0), 1080, 60, VideoPath.Gpu);
+        Assert.Contains("hwdownload", g);
+        Assert.Contains("scale=1920:1080", g);
+    }
+
+    [Fact]
+    public void Path_candidates_fastest_first_and_cpu_encoder_only_nv12()
+    {
+        Assert.Equal([VideoPath.Gpu, VideoPath.CpuBgra, VideoPath.CpuNv12], FfmpegArgs.PathCandidates("hevc_nvenc"));
+        Assert.Equal([VideoPath.CpuNv12], FfmpegArgs.PathCandidates("libx264"));
+    }
+
+    [Fact]
+    public void Record_passes_video_path()
+    {
+        var a = FfmpegArgs.Record(new CaptureSource(CaptureMode.Window, 1, 0), [], "hevc_nvenc", 1080, 60, 30, "o.ts", VideoPath.Gpu);
+        Assert.EndsWith("resize_mode=scale_aspect,fps=60", a[a.IndexOf("-i") + 1]);
+    }
+
+    [Fact]
+    public void Progress_frame_count_takes_last_value()
+    {
+        Assert.Equal(118, VideoPathProbe.LastFrameCount("frame=12
+fps=0
+progress=continue
+frame=118
+progress=end
+"));
+        Assert.Equal(0, VideoPathProbe.LastFrameCount(""));
+    }
+
+    [Fact]
     public void Quality_720p_uses_1280_box()
     {
         var g = FfmpegArgs.VideoGraph(new CaptureSource(CaptureMode.DesktopDuplication, 0, 1), 720, 30);

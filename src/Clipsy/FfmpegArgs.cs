@@ -5,6 +5,17 @@ namespace Clipsy;
 
 public enum CaptureMode { Window, Monitor, DesktopDuplication }
 
+/// <summary>Wie das Bild von der Aufnahme zum Encoder kommt.</summary>
+public enum VideoPath
+{
+    /// <summary>Komplett auf der Grafikkarte (wie ShadowPlay/ReLive) – kein Umweg über CPU und Arbeitsspeicher.</summary>
+    Gpu,
+    /// <summary>Kopie in den Arbeitsspeicher, Farbumrechnung macht der Hardware-Encoder.</summary>
+    CpuBgra,
+    /// <summary>Kopie + Umrechnung auf der CPU – geht mit jedem Encoder.</summary>
+    CpuNv12,
+}
+
 /// <param name="Handle">HWND (Window) bzw. HMONITOR (Monitor)</param>
 /// <param name="OutputIndex">Bildschirm-Index für Desktop Duplication (Fallback)</param>
 public sealed record CaptureSource(CaptureMode Mode, long Handle, int OutputIndex);
@@ -39,19 +50,35 @@ public static class FfmpegArgs
     /// <summary>Anzahl Ring-Buffer-Segmente: Clip-Länge + Reserve, damit nichts beim Speichern überschrieben wird.</summary>
     public static int SegmentSlots(int clipSeconds) => (int)Math.Ceiling(clipSeconds / (double)SegmentSeconds) + 4;
 
-    public static string VideoGraph(CaptureSource src, int height, int fps)
+    /// <summary>
+    /// Bildweg mit Windows Graphics Capture, schnellster zuerst. Welcher auf einem PC klappt, prüft <see cref="VideoPathProbe"/>.
+    /// Gemessen (AMD, 1080p60, 10 s): CpuNv12 8,8 s CPU-Zeit · CpuBgra 6,3 s · Gpu ≈ 0 (Bild verlässt die Grafikkarte nie).
+    /// </summary>
+    public static VideoPath[] PathCandidates(string encoder) =>
+        encoder == "libx264" ? [VideoPath.CpuNv12] : [VideoPath.Gpu, VideoPath.CpuBgra, VideoPath.CpuNv12];
+
+    public static string VideoGraph(CaptureSource src, int height, int fps, VideoPath path = VideoPath.CpuNv12)
     {
         int width = height >= 1080 ? 1920 : 1280;
-        // Immer in eine feste Box (1920x1080 / 1280x720) skalieren, Seitenverhältnis bleibt; CFR für saubere Clips.
-        var post = $"hwdownload,format=bgra,scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=bilinear,format=nv12,fps={fps}";
-        // Skalierung schon auf der GPU (spart CPU); dup_frames hält den Takt, wenn das Spiel kurz keine Frames liefert.
+        // gfxcapture skaliert schon auf der GPU in die feste Box (1920x1080 / 1280x720, Seitenverhältnis bleibt);
+        // dup_frames hält den Takt, wenn das Spiel kurz keine Frames liefert; fps= sorgt für CFR.
         var gfx = $"max_framerate={fps}:capture_cursor=1:display_border=0:dup_frames=1:width={width}:height={height}:resize_mode=scale_aspect";
+        var cpu = $"hwdownload,format=bgra,scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=bilinear,format=nv12,fps={fps}";
+        var post = path switch
+        {
+            // Bild bleibt im Grafikspeicher, der Encoder (NVENC) liest die Textur direkt und rechnet selbst nach YUV um.
+            VideoPath.Gpu => $"fps={fps}",
+            // Eine Kopie in den Arbeitsspeicher, aber keine Umrechnung auf der CPU – macht der Hardware-Encoder.
+            VideoPath.CpuBgra => $"hwdownload,format=bgra,fps={fps}",
+            _ => cpu,
+        };
         return src.Mode switch
         {
             // Windows.Graphics.Capture auf das Spielfenster: andere Fenster (Discord-Overlay, Clipsy-Punkt …) sind NICHT im Bild.
             CaptureMode.Window => $"gfxcapture=hwnd={S(src.Handle)}:{gfx},{post}",
             CaptureMode.Monitor => $"gfxcapture=hmonitor={S(src.Handle)}:{gfx},{post}",
-            _ => $"ddagrab=output_idx={src.OutputIndex}:framerate={fps}:draw_mouse=1,{post}",
+            // Fallback: ddagrab liefert die volle Monitor-Auflösung → muss auf der CPU skaliert werden
+            _ => $"ddagrab=output_idx={src.OutputIndex}:framerate={fps}:draw_mouse=1,{cpu}",
         };
     }
 
@@ -83,13 +110,13 @@ public static class FfmpegArgs
 
     /// <param name="audio">0–2 Tonquellen (Spiel-Sound, Mikrofon); mehrere werden zu einer Spur gemischt.</param>
     public static List<string> Record(CaptureSource src, IReadOnlyList<AudioInput> audio, string encoder,
-        int height, int fps, int clipSeconds, string outputPattern)
+        int height, int fps, int clipSeconds, string outputPattern, VideoPath path = VideoPath.CpuNv12)
     {
         var a = new List<string>
         {
             "-hide_banner", "-loglevel", "warning", "-nostats", "-y",
             // Kein -thread_queue_size: neuere ffmpeg-Versionen lehnen das an Eingängen ab (Fehler -22).
-            "-f", "lavfi", "-i", VideoGraph(src, height, fps),
+            "-f", "lavfi", "-i", VideoGraph(src, height, fps, path),
         };
         foreach (var au in audio)
             a.AddRange(["-f", au.SampleFormat, "-ar", S(au.SampleRate), "-ac", S(au.Channels), "-i", au.PipePath]);
@@ -234,5 +261,66 @@ internal static class EncoderProbe
             return p.ExitCode == 0;
         }
         catch { return false; }
+    }
+}
+
+/// <summary>
+/// Ermittelt einmal pro Encoder den schnellsten Bildweg, der auf diesem PC wirklich läuft: kurze echte Aufnahme
+/// des Monitors (≈ 2 s) mit genau den Aufnahme-Einstellungen. Zählt nur, wenn auch wirklich Bilder kodiert wurden.
+/// </summary>
+internal static class VideoPathProbe
+{
+    public static VideoPath Detect(string ffmpeg, string encoder, long hmonitor, int height, int fps)
+    {
+        foreach (var path in FfmpegArgs.PathCandidates(encoder))
+        {
+            if (path == VideoPath.CpuNv12) return path; // der bewährte Weg – braucht keinen Test
+            if (Works(ffmpeg, encoder, hmonitor, height, fps, path)) return path;
+            Log.Write($"Bildweg {path} geht mit {encoder} nicht – nächster");
+        }
+        return VideoPath.CpuNv12;
+    }
+
+    static bool Works(string ffmpeg, string encoder, long hmonitor, int height, int fps, VideoPath path)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(ffmpeg)
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            };
+            var src = new CaptureSource(CaptureMode.Monitor, hmonitor, 0);
+            var args = new List<string> { "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1",
+                                          "-f", "lavfi", "-i", FfmpegArgs.VideoGraph(src, height, fps, path), "-t", "2" };
+            args.AddRange(FfmpegArgs.EncoderArgs(encoder, FfmpegArgs.BitrateKbps(height, fps, encoder)));
+            args.AddRange(["-g", fps.ToString(CultureInfo.InvariantCulture), "-bf", "0", "-f", "null", "-"]);
+            foreach (var a in args) psi.ArgumentList.Add(a);
+
+            using var p = Process.Start(psi)!;
+            Native.KillWithApp(p);
+            var err = p.StandardError.ReadToEndAsync();
+            var output = p.StandardOutput.ReadToEndAsync();
+            if (!p.WaitForExit(20000)) { try { p.Kill(true); } catch { } return false; }
+            int frames = LastFrameCount(output.Result);
+            bool ok = p.ExitCode == 0 && frames >= fps / 2;
+            if (!ok) Log.Write($"Test {path}: Code {p.ExitCode}, {frames} Bilder, {err.Result.Trim().Replace(Environment.NewLine, " | ")}");
+            return ok;
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"Test {path} fehlgeschlagen: {ex.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>Letztes "frame=N" aus der -progress-Ausgabe.</summary>
+    public static int LastFrameCount(string progress)
+    {
+        int frames = 0;
+        foreach (var line in progress.Split('\n'))
+            if (line.StartsWith("frame=", StringComparison.Ordinal) &&
+                int.TryParse(line.AsSpan(6).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n))
+                frames = n;
+        return frames;
     }
 }
