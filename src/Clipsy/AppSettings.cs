@@ -10,7 +10,7 @@ public sealed class AppSettings
     public string ClipHotkey { get; set; } = "F10";
     public string ToggleHotkey { get; set; } = "Ctrl+Shift+F10";
     public int Height { get; set; } = 1080;          // 720 oder 1080
-    public int Fps { get; set; } = 60;               // 30 oder 60
+    public int Fps { get; set; } = 30;               // 30 oder 60 – 30 kostet im Spiel weniger FPS
     public string Monitor { get; set; } = PrimaryMonitor;  // Desktop-Aufnahme ohne Spiel: "primary" oder Gerätename (\.\DISPLAY2)
     public string Codec { get; set; } = "auto";      // "auto" (AV1 > HEVC > H.264), "hevc" oder "h264" (maximal kompatibel)
     public int ClipSeconds { get; set; } = 90;       // Standard: 1,5 Minuten
@@ -28,6 +28,10 @@ public sealed class AppSettings
     public ToastCorner ToastCorner { get; set; } = ToastCorner.TopRight;
     public bool PostCompress { get; set; } = false;  // Clips nachträglich zu AV1 (≈60 % kleiner, kostet CPU-Zeit)
     public bool Autostart { get; set; } = true;
+    public int SettingsVersion { get; set; }         // für einmalige Umstellungen nach Updates (siehe Migrate)
+
+    /// <summary>Aktueller Stand der Einstellungen. Erhöhen, wenn eine neue Umstellung in <see cref="Migrate"/> dazukommt.</summary>
+    public const int CurrentSettingsVersion = 1;
 
     public const string PrimaryMonitor = "primary";
 
@@ -53,7 +57,7 @@ public sealed class AppSettings
     public AppSettings Normalize()
     {
         if (Height is not (720 or 1080)) Height = 1080;
-        if (Fps is not (30 or 60)) Fps = 60;
+        if (Fps is not (30 or 60)) Fps = 30;
         if (Codec is not ("auto" or "hevc" or "h264")) Codec = "auto";
         ClipSeconds = Math.Clamp(ClipSeconds, 5, MaxClipSeconds);
         if (string.IsNullOrWhiteSpace(Monitor) || Monitor.Length > 64) Monitor = PrimaryMonitor;
@@ -69,15 +73,38 @@ public sealed class AppSettings
         return this;
     }
 
+    /// <summary>
+    /// Einmalige Umstellungen nach einem Update. Jede läuft genau einmal – ändert der Nutzer den Wert danach
+    /// selbst zurück, bleibt seine Wahl. Gibt true zurück, wenn etwas umgestellt wurde.
+    /// </summary>
+    public bool Migrate()
+    {
+        if (SettingsVersion >= CurrentSettingsVersion) return false;
+        if (SettingsVersion < 1) Fps = 30;   // v0.10.1: 30 FPS als Standard (weniger FPS-Verlust im Spiel)
+        SettingsVersion = CurrentSettingsVersion;
+        return true;
+    }
+
     public static AppSettings Load()
     {
+        AppSettings s;
         try
         {
-            if (File.Exists(FilePath))
-                return (JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new()).Normalize();
+            s = File.Exists(FilePath)
+                ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new()
+                : new AppSettings();
         }
-        catch (Exception ex) { Log.Write($"Einstellungen unlesbar, nutze Standard: {ex.Message}"); }
-        return new AppSettings().Normalize();
+        catch (Exception ex)
+        {
+            Log.Write($"Einstellungen unlesbar, nutze Standard: {ex.Message}");
+            s = new AppSettings();
+        }
+        if (s.Migrate())
+        {
+            Log.Write($"Einstellungen auf Stand {CurrentSettingsVersion} umgestellt (Bildrate {s.Fps} FPS)");
+            try { s.Normalize().Save(); } catch (Exception ex) { Log.Write($"Speichern fehlgeschlagen: {ex.Message}"); }
+        }
+        return s.Normalize();
     }
 
     public void Save()

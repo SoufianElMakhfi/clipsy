@@ -313,12 +313,12 @@ public class ByteFifoTests
 public class SettingsTests
 {
     [Fact]
-    public void Defaults_are_1080p60_F10()
+    public void Defaults_are_1080p30_F10()
     {
         var s = new AppSettings().Normalize();
         Assert.Equal(1080, s.Height);
         Assert.Equal(90, s.ClipSeconds); // 1,5 Minuten
-        Assert.Equal(60, s.Fps);
+        Assert.Equal(30, s.Fps);
         Assert.Equal("F10", s.ClipHotkey);
         Assert.Equal("auto", s.Codec);
         Assert.False(s.PostCompress); // nur auf Wunsch
@@ -326,6 +326,22 @@ public class SettingsTests
         Assert.Equal(AudioDevices.Auto, s.AudioOutput);
         Assert.Equal(AudioDevices.Off, s.Microphone); // Mikro nur auf Wunsch
         Assert.Equal(AppSettings.PrimaryMonitor, s.Monitor); // Hauptmonitor ist Standard
+    }
+
+    [Fact]
+    public void Migration_sets_30fps_once_and_then_keeps_user_choice()
+    {
+        // Alte settings.json ohne SettingsVersion, Nutzer hatte 60 FPS
+        var old = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("{\"Fps\":60}")!;
+        Assert.True(old.Migrate());
+        Assert.Equal(30, old.Fps);
+        Assert.Equal(AppSettings.CurrentSettingsVersion, old.SettingsVersion);
+
+        // Danach selbst wieder auf 60 gestellt → bleibt
+        old.Fps = 60;
+        var again = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(System.Text.Json.JsonSerializer.Serialize(old))!;
+        Assert.False(again.Migrate());
+        Assert.Equal(60, again.Fps);
     }
 
     [Theory]
@@ -346,7 +362,7 @@ public class SettingsTests
     {
         var s = new AppSettings { Height = 2160, Fps = 144, ClipSeconds = 9999, OutputFolder = "relativ", ClipHotkey = "x+y" }.Normalize();
         Assert.Equal(1080, s.Height);   // kein 4K
-        Assert.Equal(60, s.Fps);
+        Assert.Equal(30, s.Fps);
         Assert.Equal(300, s.ClipSeconds);
         Assert.True(Path.IsPathFullyQualified(s.OutputFolder));
         Assert.Equal("F10", s.ClipHotkey);

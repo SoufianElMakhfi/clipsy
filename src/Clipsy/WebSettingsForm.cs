@@ -183,6 +183,9 @@ internal sealed class WebSettingsForm : Form
     {
         var s = node?.Deserialize<AppSettings>(json);
         if (s is null) return;
+        // Interne Felder nie aus der Seite übernehmen
+        s.SettingsVersion = current.SettingsVersion;
+        s.LastVersion = current.LastVersion;
 
         string? error = null;
         if (!Path.IsPathFullyQualified(s.OutputFolder ?? "")) { error = "Ungültiger Ordner"; s.OutputFolder = current.OutputFolder; }

@@ -11,7 +11,7 @@
 
 ## Funktionen
 
-- **F10** speichert einen Clip (Standard: letzte 1,5 Minuten, 1080p60)
+- **F10** speichert einen Clip (Standard: letzte 1,5 Minuten, 1080p30)
 - **Ohne Overlays:** nimmt direkt das Spielfenster auf (Windows Graphics Capture), nicht den Bildschirm –
   Fenster darüber (Discord-Overlay, Benachrichtigungen, Clipsys Status-Punkt …) landen nicht im Clip
 - **Status-Logo:** Clipsy-Logo mit Punkt – grün = Clippen an, rot = pausiert, gelb = startet. Nie in Aufnahmen sichtbar.
@@ -25,7 +25,7 @@
 - **Zahnrad öffnen:** Doppelklick aufs Tray-Icon – oder `Clipsy.exe` einfach nochmal starten
 - **Immer an:** startet mit Windows und ist nach jedem Neustart automatisch wieder aktiv –
   auch wenn man es vorher deaktiviert hat
-- **⚙ Einstellungen** (Tray-Icon → Doppelklick): Qualität 720p / 1080p, 30 / 60 FPS,
+- **⚙ Einstellungen** (Tray-Icon → Doppelklick): Qualität 720p / 1080p, 30 FPS (Standard, weniger Leistung im Spiel) / 60 FPS,
   Clip-Länge (15 s bis 5 Min), Tasten ändern, Speicherort, Status-Punkt, Autostart
 - **Audiogeräte:** Spiel-Sound und Mikrofon wählbar – „Automatisch“ bevorzugt USB-Geräte (Headset, USB-Mikro),
   sonst Windows-Standard; Ein-/Ausstecken wird erkannt. Mikrofon ist standardmäßig aus.

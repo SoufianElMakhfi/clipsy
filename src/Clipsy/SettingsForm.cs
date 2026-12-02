@@ -13,7 +13,7 @@ internal sealed class SettingsForm : Form
     readonly Label statusLabel = new() { AutoSize = true, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 10.5f), Margin = new Padding(0, 2, 0, 0) };
     readonly Button toggleButton = HeaderButton("");
     readonly ComboBox quality = Combo("720p", "1080p (Standard)");
-    readonly ComboBox fps = Combo("30 FPS", "60 FPS (Standard)");
+    readonly ComboBox fps = Combo("30 FPS (Standard)", "60 FPS");
     readonly ComboBox codec = Combo(
         "Automatisch (empfohlen)",
         "H.265 / HEVC",
